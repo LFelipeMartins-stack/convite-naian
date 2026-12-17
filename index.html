@@ -1,0 +1,3427 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aventura na Vila dos Blocos 3D</title>
+
+  <!--
+    Dica para publicar e enviar no WhatsApp:
+    Hospede este arquivo como index.html em um serviço HTTPS gratuito (GitHub Pages, Cloudflare Pages ou Netlify)
+    e descomente as meta tags abaixo se desejar prévia personalizada no link.
+  -->
+  <!--
+  <meta property="og:title" content="Aventura na Vila dos Blocos 3D" />
+  <meta property="og:description" content="Crie seu explorador, cumpra a missão na vila e descubra o segredo dentro da montanha!" />
+  <meta property="og:type" content="website" />
+  -->
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-sky: #79c6f2;
+      --panel: #efe9d8;
+      --panel-light: #fffdf5;
+      --panel-dark: #bfb293;
+      --border: #232323;
+      --green: #3c8c27;
+      --green-hi: #66c949;
+      --green-lo: #235916;
+      --blue: #2974ba;
+      --blue-hi: #55a2eb;
+      --blue-lo: #174673;
+      --gold: #d99916;
+      --gold-hi: #f8ce4f;
+      --gold-lo: #8a5e08;
+      --red: #c93b3b;
+      --red-hi: #f26868;
+      --red-lo: #7a1e1e;
+      --stone: #737373;
+      --stone-hi: #a6a6a6;
+      --stone-lo: #454545;
+      --font-title: "Courier New", Consolas, ui-monospace, monospace;
+      --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-sky);
+      font-family: var(--font-body);
+      color: #1f1f1f;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Canvas 3D compartilhado entre Criador e Jogo */
+    #mainCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    .flash-overlay {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 48;
+      transition: opacity 0.28s ease;
+    }
+    .flash-overlay.flash {
+      opacity: 0.8;
+      transition: none;
+    }
+
+    .hurt-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, rgba(220, 38, 38, 0) 42%, rgba(220, 38, 38, 0.65) 100%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 47;
+      transition: opacity 0.24s ease;
+    }
+    .hurt-overlay.flash {
+      opacity: 1;
+      transition: none;
+    }
+
+    /* ============================================================
+       COMPONENTES ESTILO BLOCO (BOTÕES E PAINÉIS)
+       ============================================================ */
+    .voxel-panel {
+      background: var(--panel);
+      border: 4px solid var(--border);
+      border-radius: 14px;
+      box-shadow:
+        inset 3px 3px 0 var(--panel-light),
+        inset -3px -3px 0 var(--panel-dark),
+        0 8px 24px rgba(0, 0, 0, 0.34);
+    }
+
+    .voxel-btn {
+      min-height: 46px;
+      padding: 10px 14px;
+      border: 3px solid #1e1e1e;
+      border-radius: 10px;
+      font-family: var(--font-title);
+      font-weight: 900;
+      font-size: 13px;
+      color: #ffffff;
+      text-shadow: 1px 2px 0 rgba(0, 0, 0, 0.68);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+    .voxel-btn:active { transform: translateY(2px) scale(0.98); }
+
+    .btn-green {
+      background: var(--green);
+      box-shadow: inset 3px 3px 0 var(--green-hi), inset -3px -3px 0 var(--green-lo), 0 4px 0 rgba(0, 0, 0, 0.28);
+    }
+    .btn-blue {
+      background: var(--blue);
+      box-shadow: inset 3px 3px 0 var(--blue-hi), inset -3px -3px 0 var(--blue-lo), 0 4px 0 rgba(0, 0, 0, 0.28);
+    }
+    .btn-gold {
+      background: var(--gold);
+      box-shadow: inset 3px 3px 0 var(--gold-hi), inset -3px -3px 0 var(--gold-lo), 0 4px 0 rgba(0, 0, 0, 0.28);
+    }
+    .btn-stone {
+      background: var(--stone);
+      box-shadow: inset 3px 3px 0 var(--stone-hi), inset -3px -3px 0 var(--stone-lo), 0 4px 0 rgba(0, 0, 0, 0.28);
+    }
+
+    .subtle-link {
+      background: none;
+      border: none;
+      color: #2f2f2f;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 6px 10px;
+      min-height: 36px;
+    }
+
+    /* ============================================================
+       TELA 1: CRIADOR DO PERSONAGEM (LAYOUT DESOBSTRUÍDO)
+       ============================================================ */
+    .creator-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: row;
+      pointer-events: auto;
+    }
+    .creator-screen.hidden { display: none; }
+
+    /* Área livre do preview 3D */
+    .creator-preview-zone {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+    }
+    .creator-preview-zone:active { cursor: grabbing; }
+
+    /* Bloco de introdução compacto, flutuando no topo sem tampar o boneco */
+    .creator-hero {
+      pointer-events: none;
+      text-align: center;
+      background: rgba(18, 30, 44, 0.56);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(255, 255, 255, 0.3);
+      border-radius: 999px;
+      padding: 6px 18px;
+      max-width: min(92%, 440px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    }
+    .creator-hero h1 {
+      font-family: var(--font-title);
+      font-weight: 900;
+      font-size: 15px;
+      line-height: 1.2;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    }
+    .creator-hero p {
+      font-size: 11px;
+      font-weight: 600;
+      color: #e6f4ff;
+      line-height: 1.25;
+      margin-top: 1px;
+    }
+
+    .preview-hint {
+      pointer-events: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+      background: rgba(18, 30, 44, 0.5);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 4px 12px;
+      border-radius: 999px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Painel lateral de personalização */
+    .creator-panel {
+      width: 400px;
+      max-width: 100%;
+      height: 100%;
+      background: var(--panel);
+      border-left: 4px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      box-shadow: -8px 0 24px rgba(0, 0, 0, 0.22);
+    }
+
+    .creator-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .field-card {
+      background: var(--panel-light);
+      border: 2.5px solid #2b2b2b;
+      border-radius: 10px;
+      padding: 10px;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
+    }
+
+    .field-title {
+      display: block;
+      font-family: var(--font-title);
+      font-size: 11px;
+      font-weight: 900;
+      text-transform: uppercase;
+      color: #4f422b;
+      margin-bottom: 7px;
+      letter-spacing: 0.4px;
+    }
+
+    .name-input {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 11px;
+      border: 2.5px solid #2b2b2b;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #1f1f1f;
+      background: #ffffff;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .name-input:focus {
+      outline: 3px solid rgba(41, 116, 186, 0.35);
+      border-color: var(--blue);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .opt-btn {
+      min-height: 40px;
+      padding: 6px 8px;
+      background: #ece7da;
+      border: 2px solid #353535;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #1f1f1f;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      text-align: center;
+      line-height: 1.15;
+      touch-action: manipulation;
+    }
+    .opt-btn small {
+      font-size: 10px;
+      font-weight: 700;
+      color: #555;
+    }
+    .opt-btn.outfit-btn {
+      flex-direction: row;
+      justify-content: flex-start;
+      padding-left: 10px;
+      gap: 7px;
+    }
+    .opt-btn.selected {
+      background: #d8f2c9;
+      border-color: #2c7a1d;
+      box-shadow: inset 0 0 0 2px #47b030;
+    }
+
+    .outfit-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1.5px solid #222;
+      flex-shrink: 0;
+    }
+
+    .swatch-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .swatch-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 2.5px solid #2b2b2b;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.1s ease;
+    }
+    .swatch-btn.selected {
+      transform: scale(1.1);
+      outline: 3px solid #2c7a1d;
+      outline-offset: 1px;
+    }
+
+    .creator-footer {
+      padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+      background: #e4dcc6;
+      border-top: 3px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .creator-footer .voxel-btn { width: 100%; }
+
+    /* ============================================================
+       TELA 2: HUD DO JOGO (COMPACTA E TRANSLÚCIDA)
+       ============================================================ */
+    .game-hud {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+    }
+    .game-hud.active { display: flex; }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-top-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+      pointer-events: none;
+      max-width: min(265px, 56vw);
+    }
+
+    /* Pílula de missão: vidro fosco suave em 1 linha, expansível ao tocar */
+    .mission-panel {
+      pointer-events: auto;
+      background: rgba(16, 24, 38, 0.52);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      border-radius: 12px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+      padding: 6px 10px;
+      width: fit-content;
+      max-width: 100%;
+      transition: background 0.18s ease;
+    }
+    .mission-panel.expanded {
+      background: rgba(16, 24, 38, 0.78);
+    }
+
+    .mission-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .mission-title {
+      font-weight: 800;
+      font-size: 12px;
+      color: #ffe252;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mission-toggle {
+      font-size: 10px;
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.85);
+      flex-shrink: 0;
+    }
+
+    .mission-list {
+      margin-top: 6px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.28;
+    }
+    .mission-list.collapsed { display: none; }
+
+    .m-row { color: #e2e8f0; display: flex; gap: 5px; align-items: flex-start; }
+    .m-row.active { color: #ffe252; font-weight: 900; }
+    .m-row.done { color: #86efac; text-decoration: line-through; opacity: 0.85; }
+
+    /* Barra de corações translúcida */
+    .hearts-bar {
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-wrap: wrap;
+      background: rgba(16, 24, 38, 0.45);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 3px 8px;
+    }
+    .heart-icon {
+      width: 17px;
+      height: 17px;
+      display: block;
+      shape-rendering: crispEdges;
+      transition: transform 0.16s ease, opacity 0.16s ease;
+    }
+    .heart-icon.empty { opacity: 0.35; transform: scale(0.88); }
+
+    .hud-top-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .top-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill-btn {
+      min-height: 34px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+      background: rgba(16, 24, 38, 0.56);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+      white-space: nowrap;
+    }
+    .pill-btn:active { transform: scale(0.95); }
+
+    .hotbar {
+      display: flex;
+      gap: 4px;
+      background: rgba(16, 24, 38, 0.5);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      border-radius: 10px;
+      padding: 4px;
+    }
+    .h-slot {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.18s ease, transform 0.18s ease;
+    }
+    .h-slot svg { width: 22px; height: 22px; opacity: 0.25; filter: grayscale(1); }
+    .h-slot.owned {
+      background: rgba(74, 222, 128, 0.3);
+      border-color: #86efac;
+      transform: scale(1.04);
+    }
+    .h-slot.owned svg { opacity: 1; filter: none; }
+
+    /* Avisos temporários */
+    .creeper-alert {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(196, 30, 30, 0.92);
+      color: #fff;
+      font-family: var(--font-title);
+      font-weight: 900;
+      font-size: 12px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 2px solid #ffe082;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      display: none;
+      white-space: nowrap;
+      pointer-events: none;
+      animation: pulseWarn 0.45s ease-in-out infinite alternate;
+      z-index: 25;
+    }
+    .creeper-alert.show { display: block; }
+    @keyframes pulseWarn {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.06); }
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 132px;
+      transform: translate(-50%, 10px);
+      background: rgba(16, 24, 38, 0.88);
+      color: #fff;
+      border: 1.5px solid rgba(255, 226, 82, 0.65);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      max-width: min(92vw, 380px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 28;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    .mid-cta {
+      position: fixed;
+      left: 50%;
+      bottom: 120px;
+      transform: translateX(-50%);
+      pointer-events: auto;
+      display: none;
+      z-index: 26;
+      min-width: 190px;
+    }
+    .mid-cta.show { display: inline-flex; }
+
+    /* Rodapé do HUD: joystick + dica desktop + botão de ação */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      width: 100%;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .joystick-zone {
+      pointer-events: auto;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(16, 24, 38, 0.34);
+      border: 2px solid rgba(255, 255, 255, 0.32);
+      position: relative;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .joystick-knob {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.78);
+      border: 2.5px solid #222;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+      transform: translate(0, 0);
+      pointer-events: none;
+    }
+
+    .desktop-hint {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(16, 24, 38, 0.48);
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      margin-bottom: 6px;
+    }
+
+    .action-btn {
+      pointer-events: auto;
+      min-width: 96px;
+      min-height: 76px;
+      flex-direction: column;
+      border-radius: 16px;
+      gap: 3px;
+      font-size: 11px;
+      opacity: 0.78;
+      transition: transform 0.1s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+    }
+    .action-btn.ready {
+      opacity: 1;
+      background: var(--gold);
+      box-shadow: inset 3px 3px 0 var(--gold-hi), inset -3px -3px 0 var(--gold-lo), 0 0 18px rgba(248, 206, 79, 0.75);
+      transform: scale(1.04);
+    }
+    .action-icon { font-size: 24px; line-height: 1; }
+
+    /* Caixa de diálogo do Aldeão */
+    .dialogue-box {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: min(94vw, 500px);
+      padding: 12px;
+      display: none;
+      align-items: flex-start;
+      gap: 12px;
+      z-index: 42;
+    }
+    .dialogue-box.open { display: flex; }
+
+    .villager-portrait {
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
+      background: #dfd6be;
+      border: 3px solid #2b2b2b;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dialogue-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .dialogue-name {
+      font-family: var(--font-title);
+      font-weight: 900;
+      font-size: 12px;
+      color: #6b4829;
+      text-transform: uppercase;
+    }
+    .dialogue-text {
+      font-size: 14px;
+      line-height: 1.38;
+      font-weight: 600;
+      color: #1f1f1f;
+    }
+
+    /* Modais */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(10, 16, 28, 0.65);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+    }
+
+    .badge-dark {
+      background: #232323;
+      color: #ffe252;
+      font-family: var(--font-title);
+      font-weight: 900;
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.6px;
+    }
+
+    .boom-title {
+      font-family: var(--font-title);
+      font-weight: 900;
+      font-size: 20px;
+      color: var(--red);
+    }
+
+    .countdown-pill {
+      background: #232323;
+      color: #fff;
+      font-family: var(--font-title);
+      font-weight: 900;
+      font-size: 13px;
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    .invite-title {
+      font-family: var(--font-title);
+      font-weight: 900;
+      font-size: 22px;
+      color: #256e17;
+      line-height: 1.25;
+    }
+
+    .age-badge {
+      background: var(--gold-hi);
+      color: #222;
+      border: 2.5px solid #222;
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-family: var(--font-title);
+      font-weight: 900;
+      font-size: 14px;
+    }
+
+    .invite-msg-box {
+      width: 100%;
+      background: #fff8df;
+      border: 2px solid #d4b96a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      line-height: 1.4;
+      font-weight: 700;
+      color: #3d3115;
+    }
+
+    .info-box {
+      width: 100%;
+      background: var(--panel-light);
+      border: 2.5px solid #2b2b2b;
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 14px;
+    }
+    .info-row strong { color: #544329; }
+
+    .stack {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .copy-feedback {
+      min-height: 16px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #256e17;
+    }
+
+    /* ============================================================
+       RESPONSIVIDADE MOBILE
+       ============================================================ */
+    @media (max-width: 780px) {
+      .creator-screen { flex-direction: column; }
+      .creator-preview-zone {
+        flex: none;
+        width: 100%;
+        height: 41vh;
+        min-height: 250px;
+        max-height: 360px;
+        padding: 8px 10px 6px;
+      }
+      .creator-hero {
+        padding: 4px 14px;
+      }
+      .creator-hero h1 { font-size: 13px; }
+      .creator-hero p { font-size: 10px; }
+      .preview-hint { font-size: 10px; padding: 3px 10px; }
+      .creator-panel {
+        width: 100%;
+        flex: 1;
+        height: auto;
+        min-height: 0;
+        border-left: none;
+        border-top: 4px solid var(--border);
+      }
+      .desktop-hint { display: none; }
+    }
+
+    @media (max-width: 580px) {
+      .hud-top-left { max-width: 56vw; }
+      .mission-panel { padding: 5px 8px; }
+      .mission-title { font-size: 11px; }
+      .mission-list { font-size: 10px; }
+      .heart-icon { width: 15px; height: 15px; }
+      .h-slot { width: 30px; height: 30px; }
+      .h-slot svg { width: 20px; height: 20px; }
+      .joystick-zone { width: 100px; height: 100px; }
+      .joystick-knob { width: 42px; height: 42px; }
+      .action-btn { min-width: 84px; min-height: 68px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="mainCanvas" aria-label="Cenário 3D interativo"></canvas>
+  <div class="flash-overlay" id="flashOverlay"></div>
+  <div class="hurt-overlay" id="hurtOverlay"></div>
+
+  <!-- ========================================================
+       TELA 1: CRIAÇÃO DO PERSONAGEM (SEM SPOILERS)
+       ======================================================== -->
+  <section class="creator-screen" id="creatorScreen" aria-label="Criação do explorador">
+    <div class="creator-preview-zone" id="previewDragZone">
+      <div class="creator-hero">
+        <h1>Aventura na Vila dos Blocos</h1>
+        <p>Monte seu explorador e descubra o segredo da montanha!</p>
+      </div>
+      <div class="preview-hint">⇆ Arraste para girar o personagem</div>
+    </div>
+
+    <div class="creator-panel">
+      <div class="creator-scroll">
+        <div class="field-card">
+          <label class="field-title" for="playerNameInput">Nome do personagem</label>
+          <input type="text" id="playerNameInput" class="name-input" maxlength="16" placeholder="Seu nome" autocomplete="off" />
+        </div>
+
+        <div class="field-card">
+          <div class="field-title">Dificuldade</div>
+          <div class="grid-2" id="diffCreatorOptions">
+            <button type="button" class="opt-btn selected" data-diff="facil">
+              <span>🟢 Fácil</span>
+              <small>6 ❤️ • Bem devagar</small>
+            </button>
+            <button type="button" class="opt-btn" data-diff="normal">
+              <span>🟡 Normal</span>
+              <small>4 ❤️ • Equilibrado</small>
+            </button>
+            <button type="button" class="opt-btn" data-diff="dificil">
+              <span>🟠 Difícil</span>
+              <small>3 ❤️ • Rápido + Escuro</small>
+            </button>
+            <button type="button" class="opt-btn" data-diff="impossivel">
+              <span>🔴 Impossível</span>
+              <small>2 ❤️ • Noite + Mobs</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-card">
+          <div class="field-title">Estilo de cabelo</div>
+          <div class="grid-3" id="hairStyleOptions"></div>
+        </div>
+
+        <div class="field-card">
+          <div class="field-title">Cor do cabelo</div>
+          <div class="swatch-row" id="hairColorOptions"></div>
+        </div>
+
+        <div class="field-card">
+          <div class="field-title">Cor dos olhos</div>
+          <div class="swatch-row" id="eyeColorOptions"></div>
+        </div>
+
+        <div class="field-card">
+          <div class="field-title">Tom de pele</div>
+          <div class="swatch-row" id="skinToneOptions"></div>
+        </div>
+
+        <div class="field-card">
+          <div class="field-title">Roupa / Traje</div>
+          <div class="grid-2" id="outfitOptions"></div>
+        </div>
+      </div>
+
+      <div class="creator-footer">
+        <button type="button" class="voxel-btn btn-green" id="btnStartAdventure">▶ COMEÇAR AVENTURA</button>
+        <button type="button" class="subtle-link" id="btnSkipCreator">Ver convite</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       TELA 2: HUD DO JOGO
+       ======================================================== -->
+  <section class="game-hud" id="gameHud" aria-label="Interface do jogo">
+    <div class="hud-top">
+      <div class="hud-top-left">
+        <div class="mission-panel" id="missionPanel">
+          <div class="mission-header" id="missionHeaderToggle" role="button" tabindex="0" aria-expanded="false" title="Toque para ver ou esconder todos os passos">
+            <span class="mission-title" id="missionCurrentText">🗣️ Fale com o Aldeão</span>
+            <span class="mission-toggle" id="missionToggleIcon">▾</span>
+          </div>
+          <div class="mission-list collapsed" id="missionList"></div>
+        </div>
+        <div class="hearts-bar" id="heartsBar" aria-label="Corações"></div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="top-btn-row">
+          <button type="button" class="pill-btn" id="btnDiffHud" title="Alternar dificuldade">🟢 Fácil</button>
+          <button type="button" class="pill-btn" id="btnSoundHud" aria-label="Alternar som">🔊</button>
+          <button type="button" class="pill-btn" id="btnSkipHud">Ver convite</button>
+        </div>
+
+        <div class="hotbar" aria-label="Inventário">
+          <div class="h-slot" id="hs-pickaxe" title="Picareta">
+            <svg viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="2" fill="#36d9ed"/><rect x="11" y="4" width="2" height="3" fill="#36d9ed"/><rect x="2" y="4" width="2" height="2" fill="#36d9ed"/><rect x="7" y="4" width="2" height="10" fill="#8b5a2b"/></svg>
+          </div>
+          <div class="h-slot" id="hs-axe" title="Machado">
+            <svg viewBox="0 0 16 16"><rect x="7" y="3" width="2" height="11" fill="#8b5a2b"/><rect x="9" y="3" width="4" height="5" fill="#cfd8dc"/><rect x="11" y="2" width="2" height="7" fill="#eceff1"/></svg>
+          </div>
+          <div class="h-slot" id="hs-coal" title="Carvão">
+            <svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" fill="#212121"/><rect x="3" y="6" width="10" height="4" fill="#303030"/><rect x="5" y="5" width="3" height="2" fill="#525252"/></svg>
+          </div>
+          <div class="h-slot" id="hs-wood" title="Lenha">
+            <svg viewBox="0 0 16 16"><rect x="2" y="5" width="12" height="6" fill="#8b5a2b"/><rect x="2" y="5" width="12" height="2" fill="#a8703b"/><rect x="11" y="6" width="2" height="4" fill="#d9b082"/></svg>
+          </div>
+          <div class="h-slot" id="hs-torch" title="Tocha">
+            <svg viewBox="0 0 16 16"><rect x="7" y="6" width="2" height="8" fill="#8b5a2b"/><rect x="6" y="3" width="4" height="4" fill="#ff9800"/><rect x="7" y="1" width="2" height="3" fill="#ffeb3b"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="creeper-alert" id="creeperAlert">⚠️ SSSSS... CUIDADO COM O CREEPER!</div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <button type="button" class="voxel-btn btn-gold mid-cta" id="btnCraftTorchHud">🔥 Fazer Tocha</button>
+    <button type="button" class="voxel-btn btn-green mid-cta" id="btnOpenInviteHud">🎁 Abrir Convite!</button>
+
+    <div class="hud-bottom">
+      <div class="joystick-zone" id="joystickZone" aria-label="Controle direcional">
+        <div class="joystick-knob" id="joystickKnob"></div>
+      </div>
+
+      <div class="desktop-hint">WASD / Setas • Espaço / E para ação • Clique nos objetos</div>
+
+      <button type="button" class="voxel-btn btn-blue action-btn" id="btnAction">
+        <span class="action-icon" id="actionIcon">✋</span>
+        <span id="actionLabel">AÇÃO</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- CAIXA DE DIÁLOGO DO ALDEÃO -->
+  <div class="voxel-panel dialogue-box" id="dialogueBox" role="dialog" aria-label="Diálogo do Aldeão">
+    <div class="villager-portrait" aria-hidden="true">
+      <svg width="56" height="56" viewBox="0 0 16 16" shape-rendering="crispEdges">
+        <rect x="3" y="1" width="10" height="11" fill="#c9936a"/>
+        <rect x="3" y="1" width="10" height="2" fill="#a8744e"/>
+        <rect x="4" y="4" width="8" height="2" fill="#4f321c"/>
+        <rect x="4" y="6" width="3" height="2" fill="#ffffff"/>
+        <rect x="9" y="6" width="3" height="2" fill="#ffffff"/>
+        <rect x="5" y="6" width="2" height="2" fill="#3a8a3d"/>
+        <rect x="9" y="6" width="2" height="2" fill="#3a8a3d"/>
+        <rect x="6" y="7" width="4" height="5" fill="#b37b52"/>
+        <rect x="2" y="12" width="12" height="4" fill="#6b4829"/>
+      </svg>
+    </div>
+    <div class="dialogue-content">
+      <div class="dialogue-name">Aldeão</div>
+      <div class="dialogue-text" id="dialogueText"></div>
+      <button type="button" class="voxel-btn btn-green" id="btnDialogueClose" style="min-height:40px;padding:6px 14px;font-size:12px;">
+        Vamos lá!
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: FIM DE TENTATIVA (EXPLOSÃO / SEM CORAÇÕES) -->
+  <div class="modal-backdrop" id="boomModal" role="dialog" aria-modal="true">
+    <div class="voxel-panel modal-card">
+      <div class="badge-dark">OH NÃO!</div>
+      <h2 class="boom-title" id="boomTitle">💥 BOOM! Você ficou sem corações!</h2>
+      <p id="boomDesc" style="font-size:14px;font-weight:700;color:#333;">
+        A explosão te acertou! Você vai voltar ao início da vila para tentar novamente.
+      </p>
+      <div class="countdown-pill" id="boomCountdown">Reiniciando em 4...</div>
+      <div class="stack">
+        <button type="button" class="voxel-btn btn-green" id="btnRetryNow">Tentar novamente</button>
+        <button type="button" class="subtle-link" id="btnBoomEditChar">Editar personagem</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONVITE FINAL (SURPRESA REVELADA AQUI!) -->
+  <div class="modal-backdrop" id="inviteModal" role="dialog" aria-modal="true">
+    <div class="voxel-panel modal-card">
+      <div class="badge-dark">🎉 SURPRESA REVELADA!</div>
+      <h2 class="invite-title" id="invTitle"></h2>
+      <div class="age-badge" id="invAge"></div>
+
+      <div class="invite-msg-box" id="invMessage"></div>
+
+      <div class="info-box">
+        <div class="info-row"><strong>📅 Data:</strong> <span id="invDate"></span></div>
+        <div class="info-row" id="invTimeRow"><strong>⏰ Horário:</strong> <span id="invTime"></span></div>
+        <div class="info-row"><strong>📍 Endereço:</strong> <span id="invAddress"></span></div>
+        <div class="info-row" id="invRsvpRow"><strong>✅ Confirmar presença:</strong> <span id="invRsvp"></span></div>
+      </div>
+
+      <div class="stack">
+        <button type="button" class="voxel-btn btn-green" id="btnWhatsapp">✔ Confirmar presença (WhatsApp)</button>
+        <a class="voxel-btn btn-blue" id="btnMaps" href="#" target="_blank" rel="noopener noreferrer">🗺️ Como chegar (Google Maps)</a>
+        <button type="button" class="voxel-btn btn-gold" id="btnCopyAddress">📋 Copiar endereço</button>
+        <div class="copy-feedback" id="copyFeedback" aria-live="polite"></div>
+        <div style="display:flex;gap:8px;width:100%;">
+          <button type="button" class="voxel-btn btn-stone" id="btnPlayAgain" style="flex:1;font-size:11px;">↺ Jogar de novo</button>
+          <button type="button" class="voxel-btn btn-stone" id="btnEditChar" style="flex:1;font-size:11px;">🎨 Personagem</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FALLBACK SEM WEBGL / CDN -->
+  <div class="modal-backdrop" id="fallbackModal" role="dialog" aria-modal="true">
+    <div class="voxel-panel modal-card">
+      <div class="badge-dark">MODO LEVE</div>
+      <h2 class="invite-title" style="color:#232323;">3D indisponível neste navegador</h2>
+      <p id="fallbackMsg" style="font-size:14px;font-weight:600;color:#444;">
+        Não foi possível carregar o cenário 3D agora, mas o convite está disponível direto abaixo!
+      </p>
+      <button type="button" class="voxel-btn btn-green" id="btnFallbackOpen" style="width:100%;">🎁 Ver Convite</button>
+    </div>
+  </div>
+
+  <!-- SCRIPT 1: CONFIGURAÇÃO, ÁUDIO PROCEDURAL E UI -->
+  <script>
+    /* ========================================================
+       EDITE OS DADOS DO CONVITE AQUI
+       ======================================================== */
+    const CONFIG = {
+      nome: 'Naian',
+      idade: '6 anos',
+      data: '21/12/2026',
+      horario: '16h',
+      endereco: 'Rua Esmerentina dos Santos Chaves, nº 23',
+      mensagem: 'Traga sua barraca e acampe na vila dos aldeões ou apenas venha para comermos marshmallow e pizza junto dos aldeões!',
+      confirmarAte: 'sábado, 19/12/2026',
+      whatsapp: '5547992092705', // DDI 55 + DDD 47 + número
+      mapsUrl: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Rua Esmerentina dos Santos Chaves, 23')
+    };
+
+    const DIFF_ORDER = ['facil', 'normal', 'dificil', 'impossivel'];
+
+    const DIFFICULTY = {
+      facil: {
+        label: 'Fácil (Criança)',
+        short: '🟢 Fácil',
+        hearts: 6,
+        creeperPatrolSpeed: 0.95,
+        creeperChaseSpeed: 1.32,
+        creeperViewDist: 4.4,
+        creeperViewAngleDeg: 45,
+        creeperFuseTime: 3.0,
+        playerSpeed: 5.15,
+        blastRadius: 3.4,
+        skyColor: '#79c6f2',
+        hemiIntensity: 1.24,
+        sunIntensity: 1.0,
+        fogNear: 26,
+        fogFar: 56,
+        playerGlow: 0,
+        campBoost: 1.9,
+        hasExtraMonsters: false
+      },
+      normal: {
+        label: 'Normal',
+        short: '🟡 Normal',
+        hearts: 4,
+        creeperPatrolSpeed: 1.65,
+        creeperChaseSpeed: 2.38,
+        creeperViewDist: 5.8,
+        creeperViewAngleDeg: 56,
+        creeperFuseTime: 2.0,
+        playerSpeed: 4.95,
+        blastRadius: 3.7,
+        skyColor: '#5a98c4',
+        hemiIntensity: 0.9,
+        sunIntensity: 0.72,
+        fogNear: 19,
+        fogFar: 44,
+        playerGlow: 0.25,
+        campBoost: 2.35,
+        hasExtraMonsters: false
+      },
+      dificil: {
+        label: 'Difícil',
+        short: '🟠 Difícil',
+        hearts: 3,
+        creeperPatrolSpeed: 2.3,
+        creeperChaseSpeed: 3.3,
+        creeperViewDist: 6.9,
+        creeperViewAngleDeg: 64,
+        creeperFuseTime: 1.45,
+        playerSpeed: 4.9,
+        blastRadius: 3.9,
+        skyColor: '#283659',
+        hemiIntensity: 0.56,
+        sunIntensity: 0.4,
+        fogNear: 13,
+        fogFar: 32,
+        playerGlow: 0.85,
+        campBoost: 3.1,
+        hasExtraMonsters: false
+      },
+      impossivel: {
+        label: 'Impossível',
+        short: '🔴 Impossível',
+        hearts: 2,
+        creeperPatrolSpeed: 2.9,
+        creeperChaseSpeed: 3.95,
+        creeperViewDist: 7.8,
+        creeperViewAngleDeg: 72,
+        creeperFuseTime: 1.15,
+        playerSpeed: 5.05,
+        blastRadius: 4.1,
+        skyColor: '#0d1224',
+        hemiIntensity: 0.35,
+        sunIntensity: 0.22,
+        fogNear: 10,
+        fogFar: 25,
+        playerGlow: 1.35,
+        campBoost: 3.9,
+        hasExtraMonsters: true
+      }
+    };
+
+    const HAIR_STYLES = [
+      { id: 'curto', name: 'Curto' },
+      { id: 'franja', name: 'Franja' },
+      { id: 'espetado', name: 'Espetado' },
+      { id: 'coque', name: 'Coque/Rabo' },
+      { id: 'longo', name: 'Longo' },
+      { id: 'careca', name: 'Sem cabelo' }
+    ];
+
+    const HAIR_COLORS = [
+      { name: 'Preto', hex: '#1e1c1c' },
+      { name: 'Castanho Escuro', hex: '#4a2d18' },
+      { name: 'Castanho Claro', hex: '#855834' },
+      { name: 'Ruivo', hex: '#c95324' },
+      { name: 'Loiro', hex: '#e6c35a' },
+      { name: 'Azul', hex: '#2f7ee6' },
+      { name: 'Roxo', hex: '#8448d6' },
+      { name: 'Branco', hex: '#f0f0f0' }
+    ];
+
+    const EYE_COLORS = [
+      { name: 'Castanho', hex: '#5e3a1f' },
+      { name: 'Preto', hex: '#1b1b1b' },
+      { name: 'Azul', hex: '#2f89e8' },
+      { name: 'Verde', hex: '#3da34d' },
+      { name: 'Mel', hex: '#b88228' },
+      { name: 'Roxo', hex: '#8e44ad' }
+    ];
+
+    const SKIN_TONES = [
+      { name: 'Muito Claro', hex: '#f8dfc8' },
+      { name: 'Claro', hex: '#f0c29e' },
+      { name: 'Médio Claro', hex: '#dca479' },
+      { name: 'Médio', hex: '#bf8154' },
+      { name: 'Escuro', hex: '#8c5633' },
+      { name: 'Retinto', hex: '#5c361e' }
+    ];
+
+    const OUTFITS = [
+      { id: 'aventureiro', name: 'Aventureiro', shirt: '#3e8e41', detail: '#8d5b32', pants: '#59412d', shoes: '#2c221b' },
+      { id: 'cavaleiro',   name: 'Cavaleiro',   shirt: '#2974ba', detail: '#cfd8dc', pants: '#263859', shoes: '#4a4a4a' },
+      { id: 'construtor',  name: 'Construtor',  shirt: '#c93b3b', detail: '#f5c242', pants: '#2e4c73', shoes: '#4a331d' },
+      { id: 'exploradora', name: 'Exploradora', shirt: '#e0569c', detail: '#ffe066', pants: '#6a3d8f', shoes: '#3e1f5c' },
+      { id: 'mago',        name: 'Mago',        shirt: '#6c3fb5', detail: '#ffd23f', pants: '#3f2275', shoes: '#261447' },
+      { id: 'arqueiro',    name: 'Arqueiro',    shirt: '#e6b83a', detail: '#5e3a1f', pants: '#4d6b3c', shoes: '#3d2817' },
+      { id: 'pirata',      name: 'Pirata',      shirt: '#e67e22', detail: '#262626', pants: '#3b3b3b', shoes: '#1f1f1f' },
+      { id: 'ninja',       name: 'Ninja',       shirt: '#262626', detail: '#d63031', pants: '#1a1a1a', shoes: '#404040' }
+    ];
+
+    const PLAYER_STYLE = {
+      name: '',
+      hairStyle: 'curto',
+      hairColor: '#4a2d18',
+      eyeColor: '#5e3a1f',
+      skinTone: '#dca479',
+      outfitId: 'aventureiro'
+    };
+
+    let currentDiffKey = 'facil';
+    const getPlayerName = () => (PLAYER_STYLE.name || '').trim() || 'Aventureiro';
+
+    /* ========================================================
+       ÁUDIO PROCEDURAL (Web Audio API puro - zero MP3 externos)
+       ======================================================== */
+    const Sound = {
+      ctx: null,
+      enabled: true,
+      sizzleNode: null,
+      unlock() {
+        try {
+          if (!this.ctx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) this.ctx = new Ctx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+        } catch (_) {}
+      },
+      tone(f1, f2, dur, type = 'square', vol = 0.07, delay = 0) {
+        if (!this.enabled) return;
+        try {
+          this.unlock();
+          if (!this.ctx) return;
+          const t = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(f1, t);
+          if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(Math.max(35, f2), t + dur);
+          gain.gain.setValueAtTime(vol, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + dur + 0.02);
+        } catch (_) {}
+      },
+      click() { this.tone(540, 420, 0.05, 'square', 0.05); },
+      pickup() {
+        this.tone(523.25, 523.25, 0.07, 'triangle', 0.09, 0);
+        this.tone(659.25, 659.25, 0.07, 'triangle', 0.09, 0.06);
+        this.tone(783.99, 783.99, 0.14, 'triangle', 0.09, 0.12);
+      },
+      chop() { this.tone(160, 68, 0.1, 'sawtooth', 0.09); },
+      hitStone() { this.tone(310, 115, 0.08, 'square', 0.08); },
+      breakStone() {
+        this.tone(185, 52, 0.16, 'sawtooth', 0.11);
+        this.tone(420, 140, 0.1, 'square', 0.07, 0.04);
+      },
+      craft() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, f, 0.11, 'triangle', 0.09, i * 0.07));
+      },
+      warn() { this.tone(240, 165, 0.12, 'square', 0.06); },
+      hurt() {
+        this.tone(190, 92, 0.14, 'sawtooth', 0.12, 0);
+        this.tone(130, 68, 0.12, 'square', 0.08, 0.06);
+      },
+      arrow() { this.tone(680, 260, 0.09, 'triangle', 0.06); },
+
+      /* Voz sintetizada do Aldeão ("Hrmm") */
+      villager(kind = 'greet') {
+        if (!this.enabled) return;
+        try {
+          this.unlock();
+          if (!this.ctx) return;
+          const playSyllable = (startFreq, endFreq, dur, offset, vol) => {
+            const now = this.ctx.currentTime + offset;
+            const osc1 = this.ctx.createOscillator();
+            const osc2 = this.ctx.createOscillator();
+            osc1.type = 'sawtooth';
+            osc2.type = 'sawtooth';
+            osc1.frequency.setValueAtTime(startFreq - 2, now);
+            osc2.frequency.setValueAtTime(startFreq + 2, now);
+            osc1.frequency.exponentialRampToValueAtTime(endFreq - 2, now + dur);
+            osc2.frequency.exponentialRampToValueAtTime(endFreq + 2, now + dur);
+
+            const f1 = this.ctx.createBiquadFilter();
+            f1.type = 'bandpass'; f1.frequency.setValueAtTime(420, now); f1.Q.setValueAtTime(4, now);
+            const f2 = this.ctx.createBiquadFilter();
+            f2.type = 'bandpass'; f2.frequency.setValueAtTime(950, now); f2.Q.setValueAtTime(3, now);
+
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0.001, now);
+            g.gain.linearRampToValueAtTime(vol, now + 0.04);
+            g.gain.linearRampToValueAtTime(vol * 0.85, now + dur * 0.7);
+            g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+            osc1.connect(f1); osc2.connect(f1);
+            osc1.connect(f2); osc2.connect(f2);
+            f1.connect(g); f2.connect(g);
+            g.connect(this.ctx.destination);
+
+            osc1.start(now); osc2.start(now);
+            osc1.stop(now + dur + 0.02); osc2.stop(now + dur + 0.02);
+          };
+
+          if (kind === 'happy') {
+            playSyllable(142, 156, 0.16, 0, 0.16);
+            playSyllable(165, 198, 0.22, 0.18, 0.18);
+          } else if (kind === 'tip') {
+            playSyllable(140, 185, 0.28, 0, 0.16);
+          } else {
+            playSyllable(152, 134, 0.34, 0, 0.18);
+          }
+        } catch (_) {}
+      },
+
+      startSizzle() {
+        if (!this.enabled) return;
+        try {
+          this.unlock();
+          if (!this.ctx || this.sizzleNode) return;
+          const len = Math.floor(this.ctx.sampleRate * 1.4);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf; src.loop = true;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.setValueAtTime(2500, this.ctx.currentTime); bp.Q.setValueAtTime(1.5, this.ctx.currentTime);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.01, this.ctx.currentTime);
+          g.gain.linearRampToValueAtTime(0.12, this.ctx.currentTime + 1.2);
+          src.connect(bp); bp.connect(g); g.connect(this.ctx.destination);
+          src.start();
+          this.sizzleNode = src;
+        } catch (_) {}
+      },
+      stopSizzle() {
+        try {
+          if (this.sizzleNode) {
+            this.sizzleNode.stop();
+            this.sizzleNode.disconnect();
+            this.sizzleNode = null;
+          }
+        } catch (_) {}
+      },
+      explosion() {
+        this.stopSizzle();
+        if (!this.enabled) return;
+        try {
+          this.unlock();
+          if (!this.ctx) return;
+          const len = Math.floor(this.ctx.sampleRate * 0.55);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass'; lp.frequency.setValueAtTime(520, this.ctx.currentTime);
+          lp.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.5);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.24, this.ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.52);
+          src.connect(lp); lp.connect(g); g.connect(this.ctx.destination);
+          src.start();
+          this.tone(95, 32, 0.35, 'sawtooth', 0.14);
+        } catch (_) {}
+      },
+      openChest() {
+        this.tone(392, 523.25, 0.16, 'triangle', 0.1, 0);
+        this.tone(523.25, 659.25, 0.18, 'triangle', 0.1, 0.12);
+      },
+      birthdayFanfare() {
+        const notes = [
+          [261.63, 0.00, 0.15], [261.63, 0.18, 0.13], [293.66, 0.34, 0.26],
+          [261.63, 0.64, 0.26], [349.23, 0.94, 0.26], [329.63, 1.24, 0.48],
+          [261.63, 1.80, 0.15], [261.63, 1.98, 0.13], [293.66, 2.14, 0.26],
+          [261.63, 2.44, 0.26], [392.00, 2.74, 0.26], [349.23, 3.04, 0.52]
+        ];
+        notes.forEach(([f, d, l]) => this.tone(f, f, l, 'square', 0.06, d));
+      }
+    };
+
+    /* ========================================================
+       PONTE DE INTERFACE (UI)
+       ======================================================== */
+    const UI = {
+      threeReady: false,
+      toastTimer: null,
+      dialogueOpen: false,
+      HEART_FULL_SVG: `<svg class="heart-icon" viewBox="0 0 10 9" aria-hidden="true"><path d="M1 1h3v1h2V1h3v1h1v3H9v1H8v1H7v1H6v1H4V8H3V7H2V6H1V5H0V2h1z" fill="#1b1b1b"/><path d="M1 2h2v1h1v1h2V3h1V2h2v3H8v1H7v1H6v1H4V7H3V6H2V5H1z" fill="#e62e2e"/><rect x="2" y="2" width="1" height="1" fill="#ff9a9a"/></svg>`,
+      HEART_EMPTY_SVG: `<svg class="heart-icon empty" viewBox="0 0 10 9" aria-hidden="true"><path d="M1 1h3v1h2V1h3v1h1v3H9v1H8v1H7v1H6v1H4V8H3V7H2V6H1V5H0V2h1z" fill="#1b1b1b"/><path d="M1 2h2v1h1v1h2V3h1V2h2v3H8v1H7v1H6v1H4V7H3V6H2V5H1z" fill="#4f4f4f"/></svg>`,
+      hooks: {
+        onStyleChange: null,
+        onDifficultyChange: null,
+        onStartAdventure: null,
+        onAction: null,
+        onCraftTorch: null,
+        onDialogueClose: null,
+        onResetMission: null,
+        onOpenCreator: null
+      },
+
+      init() {
+        this.buildCreatorControls();
+        this.fillInvite();
+
+        document.getElementById('playerNameInput').addEventListener('input', (e) => {
+          PLAYER_STYLE.name = e.target.value.slice(0, 16);
+          if (this.hooks.onStyleChange) this.hooks.onStyleChange();
+        });
+
+        document.getElementById('btnStartAdventure').addEventListener('click', () => {
+          Sound.unlock(); Sound.click();
+          document.getElementById('creatorScreen').classList.add('hidden');
+          document.getElementById('gameHud').classList.add('active');
+          this.syncDiffButtons();
+          if (this.hooks.onStartAdventure) this.hooks.onStartAdventure();
+        });
+
+        document.getElementById('btnSkipCreator').addEventListener('click', () => { Sound.unlock(); Sound.click(); this.openInvite(); });
+        document.getElementById('btnSkipHud').addEventListener('click', () => { Sound.unlock(); Sound.click(); this.openInvite(); });
+        document.getElementById('btnFallbackOpen').addEventListener('click', () => this.openInvite());
+        document.getElementById('btnOpenInviteHud').addEventListener('click', () => { Sound.click(); this.openInvite(); });
+
+        document.getElementById('btnSoundHud').addEventListener('click', (e) => {
+          Sound.enabled = !Sound.enabled;
+          if (!Sound.enabled) Sound.stopSizzle();
+          e.currentTarget.textContent = Sound.enabled ? '🔊' : '🔇';
+          if (Sound.enabled) Sound.click();
+        });
+
+        document.getElementById('btnDiffHud').addEventListener('click', () => {
+          Sound.click();
+          const idx = DIFF_ORDER.indexOf(currentDiffKey);
+          currentDiffKey = DIFF_ORDER[(idx + 1) % DIFF_ORDER.length];
+          this.syncDiffButtons();
+          if (this.hooks.onDifficultyChange) this.hooks.onDifficultyChange(currentDiffKey);
+          this.showToast(`Dificuldade: ${DIFFICULTY[currentDiffKey].label}`);
+        });
+
+        // Listener único e corrigido para expandir/recolher a pílula de missão
+        const toggleMission = () => {
+          const panel = document.getElementById('missionPanel');
+          const list = document.getElementById('missionList');
+          const header = document.getElementById('missionHeaderToggle');
+          const collapsed = list.classList.toggle('collapsed');
+          panel.classList.toggle('expanded', !collapsed);
+          header.setAttribute('aria-expanded', String(!collapsed));
+          document.getElementById('missionToggleIcon').textContent = collapsed ? '▾' : '▴';
+        };
+        document.getElementById('missionHeaderToggle').addEventListener('click', toggleMission);
+        document.getElementById('missionHeaderToggle').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMission(); }
+        });
+
+        document.getElementById('btnAction').addEventListener('click', () => {
+          Sound.unlock();
+          if (this.hooks.onAction) this.hooks.onAction();
+        });
+
+        document.getElementById('btnCraftTorchHud').addEventListener('click', () => {
+          Sound.unlock();
+          if (this.hooks.onCraftTorch) this.hooks.onCraftTorch();
+        });
+
+        document.getElementById('btnDialogueClose').addEventListener('click', () => {
+          Sound.villager('happy');
+          this.closeDialogue();
+          if (this.hooks.onDialogueClose) this.hooks.onDialogueClose();
+        });
+
+        document.getElementById('btnRetryNow').addEventListener('click', () => {
+          Sound.click();
+          document.getElementById('boomModal').classList.remove('open');
+          if (this.hooks.onResetMission) this.hooks.onResetMission();
+        });
+
+        document.getElementById('btnBoomEditChar').addEventListener('click', () => {
+          Sound.click();
+          document.getElementById('boomModal').classList.remove('open');
+          this.openCreator();
+        });
+
+        document.getElementById('btnCopyAddress').addEventListener('click', () => {
+          Sound.click();
+          this.copyText(CONFIG.endereco, 'Endereço copiado!');
+        });
+
+        document.getElementById('btnWhatsapp').addEventListener('click', () => {
+          Sound.click();
+          const horaTxt = CONFIG.horario && CONFIG.horario.trim() ? ` às ${CONFIG.horario}` : '';
+          const msg = `Olá! Aqui é ${getPlayerName()} e confirmo presença no aniversário de ${CONFIG.idade} do ${CONFIG.nome} no dia ${CONFIG.data}${horaTxt}!`;
+          if (CONFIG.whatsapp && CONFIG.whatsapp.trim()) {
+            window.open(`https://wa.me/${CONFIG.whatsapp.trim()}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+          } else {
+            this.copyText(msg, 'Mensagem copiada! Configure o número em CONFIG.whatsapp.');
+          }
+        });
+
+        document.getElementById('btnPlayAgain').addEventListener('click', () => {
+          Sound.click();
+          document.getElementById('inviteModal').classList.remove('open');
+          document.getElementById('gameHud').classList.add('active');
+          if (this.hooks.onResetMission) this.hooks.onResetMission();
+        });
+
+        document.getElementById('btnEditChar').addEventListener('click', () => {
+          Sound.click();
+          document.getElementById('inviteModal').classList.remove('open');
+          this.openCreator();
+        });
+      },
+
+      updateHearts(current, max) {
+        const bar = document.getElementById('heartsBar');
+        let html = '';
+        for (let i = 0; i < max; i++) {
+          html += i < current ? this.HEART_FULL_SVG : this.HEART_EMPTY_SVG;
+        }
+        bar.innerHTML = html;
+      },
+
+      syncDiffButtons() {
+        document.getElementById('btnDiffHud').textContent = DIFFICULTY[currentDiffKey].short;
+        document.querySelectorAll('#diffCreatorOptions button').forEach((b) => {
+          b.classList.toggle('selected', b.dataset.diff === currentDiffKey);
+        });
+      },
+
+      buildCreatorControls() {
+        const pick = (wrap, active) => {
+          wrap.querySelectorAll('button').forEach((b) => b.classList.remove('selected'));
+          active.classList.add('selected');
+        };
+
+        document.querySelectorAll('#diffCreatorOptions button').forEach((b) => {
+          b.addEventListener('click', () => {
+            Sound.click();
+            currentDiffKey = b.dataset.diff;
+            this.syncDiffButtons();
+            if (this.hooks.onDifficultyChange) this.hooks.onDifficultyChange(currentDiffKey);
+          });
+        });
+
+        const hs = document.getElementById('hairStyleOptions');
+        HAIR_STYLES.forEach((st) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'opt-btn' + (PLAYER_STYLE.hairStyle === st.id ? ' selected' : '');
+          b.textContent = st.name;
+          b.addEventListener('click', () => { Sound.click(); PLAYER_STYLE.hairStyle = st.id; pick(hs, b); this.hooks.onStyleChange?.(); });
+          hs.appendChild(b);
+        });
+
+        const hc = document.getElementById('hairColorOptions');
+        HAIR_COLORS.forEach((c) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'swatch-btn' + (PLAYER_STYLE.hairColor === c.hex ? ' selected' : '');
+          b.style.background = c.hex; b.title = c.name;
+          b.addEventListener('click', () => { Sound.click(); PLAYER_STYLE.hairColor = c.hex; pick(hc, b); this.hooks.onStyleChange?.(); });
+          hc.appendChild(b);
+        });
+
+        const ec = document.getElementById('eyeColorOptions');
+        EYE_COLORS.forEach((c) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'swatch-btn' + (PLAYER_STYLE.eyeColor === c.hex ? ' selected' : '');
+          b.style.background = c.hex; b.title = c.name;
+          b.addEventListener('click', () => { Sound.click(); PLAYER_STYLE.eyeColor = c.hex; pick(ec, b); this.hooks.onStyleChange?.(); });
+          ec.appendChild(b);
+        });
+
+        const sk = document.getElementById('skinToneOptions');
+        SKIN_TONES.forEach((c) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'swatch-btn' + (PLAYER_STYLE.skinTone === c.hex ? ' selected' : '');
+          b.style.background = c.hex; b.title = c.name;
+          b.addEventListener('click', () => { Sound.click(); PLAYER_STYLE.skinTone = c.hex; pick(sk, b); this.hooks.onStyleChange?.(); });
+          sk.appendChild(b);
+        });
+
+        const of = document.getElementById('outfitOptions');
+        OUTFITS.forEach((o) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'opt-btn outfit-btn' + (PLAYER_STYLE.outfitId === o.id ? ' selected' : '');
+          b.innerHTML = `<span class="outfit-dot" style="background:${o.shirt}"></span><span>${o.name}</span>`;
+          b.addEventListener('click', () => { Sound.click(); PLAYER_STYLE.outfitId = o.id; pick(of, b); this.hooks.onStyleChange?.(); });
+          of.appendChild(b);
+        });
+      },
+
+      fillInvite() {
+        document.getElementById('invTitle').textContent = `🎉 Parabéns, ${CONFIG.nome}!`;
+        document.getElementById('invAge').textContent = CONFIG.idade;
+        document.getElementById('invMessage').textContent = CONFIG.mensagem;
+        document.getElementById('invDate').textContent = CONFIG.data;
+        document.getElementById('invAddress').textContent = CONFIG.endereco;
+        const timeRow = document.getElementById('invTimeRow');
+        if (CONFIG.horario && CONFIG.horario.trim()) {
+          timeRow.style.display = 'block';
+          document.getElementById('invTime').textContent = CONFIG.horario;
+        } else {
+          timeRow.style.display = 'none';
+        }
+        const rsvpRow = document.getElementById('invRsvpRow');
+        if (CONFIG.confirmarAte && CONFIG.confirmarAte.trim()) {
+          rsvpRow.style.display = 'block';
+          document.getElementById('invRsvp').textContent = `Até ${CONFIG.confirmarAte}`;
+        } else {
+          rsvpRow.style.display = 'none';
+        }
+        document.getElementById('btnMaps').href = CONFIG.mapsUrl;
+      },
+
+      openInvite() {
+        Sound.stopSizzle();
+        this.closeDialogue();
+        this.fillInvite();
+        document.getElementById('creatorScreen').classList.add('hidden');
+        document.getElementById('gameHud').classList.remove('active');
+        document.getElementById('boomModal').classList.remove('open');
+        document.getElementById('btnOpenInviteHud').classList.remove('show');
+        document.getElementById('inviteModal').classList.add('open');
+      },
+
+      openCreator() {
+        Sound.stopSizzle();
+        this.closeDialogue();
+        document.getElementById('gameHud').classList.remove('active');
+        document.getElementById('creatorScreen').classList.remove('hidden');
+        this.hooks.onOpenCreator?.();
+      },
+
+      openDialogue(text, btnLabel = 'Vamos lá!') {
+        this.dialogueOpen = true;
+        document.getElementById('dialogueText').textContent = text;
+        document.getElementById('btnDialogueClose').textContent = btnLabel;
+        document.getElementById('dialogueBox').classList.add('open');
+      },
+
+      closeDialogue() {
+        this.dialogueOpen = false;
+        document.getElementById('dialogueBox').classList.remove('open');
+      },
+
+      showFallback(msg) {
+        document.getElementById('creatorScreen').classList.add('hidden');
+        document.getElementById('gameHud').classList.remove('active');
+        if (msg) document.getElementById('fallbackMsg').textContent = msg;
+        document.getElementById('fallbackModal').classList.add('open');
+      },
+
+      flashExplosion() {
+        const el = document.getElementById('flashOverlay');
+        el.classList.add('flash');
+        requestAnimationFrame(() => setTimeout(() => el.classList.remove('flash'), 45));
+      },
+
+      flashHurt() {
+        const el = document.getElementById('hurtOverlay');
+        el.classList.add('flash');
+        requestAnimationFrame(() => setTimeout(() => el.classList.remove('flash'), 55));
+      },
+
+      openBoomModal(title, desc) {
+        if (title) document.getElementById('boomTitle').textContent = title;
+        if (desc) document.getElementById('boomDesc').textContent = desc;
+        document.getElementById('boomModal').classList.add('open');
+      },
+
+      showToast(text, ms = 2400) {
+        const el = document.getElementById('toast');
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+      },
+
+      setAction(ready, icon, label) {
+        const btn = document.getElementById('btnAction');
+        btn.classList.toggle('ready', Boolean(ready));
+        document.getElementById('actionIcon').textContent = icon || '✋';
+        document.getElementById('actionLabel').textContent = label || 'AÇÃO';
+      },
+
+      updateMissionHUD(state) {
+        const { talkedToVillager, inv, blocksBroken, enteredCaveWithTorch } = state;
+        document.getElementById('hs-pickaxe').classList.toggle('owned', inv.pickaxe);
+        document.getElementById('hs-axe').classList.toggle('owned', inv.axe);
+        document.getElementById('hs-coal').classList.toggle('owned', inv.coal);
+        document.getElementById('hs-wood').classList.toggle('owned', inv.wood);
+        document.getElementById('hs-torch').classList.toggle('owned', inv.torch);
+
+        document.getElementById('btnCraftTorchHud').classList.toggle('show', inv.coal && inv.wood && !inv.torch);
+        document.getElementById('btnOpenInviteHud').classList.toggle('show', inv.chestOpened);
+
+        const currentEl = document.getElementById('missionCurrentText');
+        const listEl = document.getElementById('missionList');
+        if (!talkedToVillager) {
+          currentEl.textContent = '🗣️ Fale com o Aldeão';
+          listEl.innerHTML = `<div class="m-row active">🗣️ Vá até o Aldeão para iniciar a missão</div>`;
+          return;
+        }
+
+        const steps = [
+          { done: inv.pickaxe, short: 'Pegar a Picareta', text: '1. Pegar a Picareta' },
+          { done: inv.axe, short: 'Pegar o Machado', text: '2. Pegar o Machado' },
+          { done: inv.coal, short: 'Pegar o Carvão', text: '3. Pegar o Carvão (cuidado!)' },
+          { done: inv.wood, short: 'Cortar a árvore', text: '4. Cortar a árvore (Lenha)' },
+          { done: inv.torch, short: 'Fazer a Tocha', text: '5. Fazer a Tocha (Carvão + Lenha)' },
+          { done: blocksBroken >= 3, short: `Quebrar entrada (${blocksBroken}/3)`, text: `6. Quebrar entrada (${blocksBroken}/3)` },
+          { done: enteredCaveWithTorch, short: 'Entrar com a Tocha', text: '7. Entrar na caverna com a Tocha' },
+          { done: inv.chestOpened, short: 'Abrir o Baú!', text: '8. Abrir o Baú do Tesouro' }
+        ];
+        const firstPending = steps.findIndex((s) => !s.done);
+        currentEl.textContent = firstPending === -1
+          ? '✔ Tesouro encontrado!'
+          : `▶ ${firstPending + 1}/8 ${steps[firstPending].short}`;
+
+        listEl.innerHTML = steps.map((s, idx) => {
+          const cls = s.done ? 'done' : (idx === firstPending ? 'active' : '');
+          return `<div class="m-row ${cls}">${s.done ? '✔' : '○'} ${s.text}</div>`;
+        }).join('');
+      },
+
+      copyText(text, successMsg) {
+        const fb = document.getElementById('copyFeedback');
+        const done = () => { fb.textContent = successMsg; setTimeout(() => { fb.textContent = ''; }, 3000); };
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+          document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+          done();
+        } catch (_) {
+          if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(() => { fb.textContent = 'Copie manualmente.'; });
+          } else {
+            fb.textContent = 'Copie manualmente.';
+          }
+        }
+      }
+    };
+
+    window.__GAME__ = { CONFIG, DIFFICULTY, OUTFITS, PLAYER_STYLE, getPlayerName, getDiff: () => DIFFICULTY[currentDiffKey], Sound, UI };
+    UI.init();
+
+    window.__THREE_LOAD_TIMER__ = setTimeout(() => {
+      if (!UI.threeReady) UI.showFallback('O cenário 3D demorou para carregar. Toque abaixo para abrir o convite!');
+    }, 7500);
+  </script>
+
+  <!-- SCRIPT 2: THREE.JS 0.160.0 (ÚNICO WebGLRenderer) -->
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const { CONFIG, OUTFITS, PLAYER_STYLE, getPlayerName, getDiff, Sound, UI } = window.__GAME__;
+    clearTimeout(window.__THREE_LOAD_TIMER__);
+
+    const canvas = document.getElementById('mainCanvas');
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch (err) {
+      UI.showFallback('Seu navegador não suporta WebGL. Toque abaixo para ver o convite!');
+      throw err;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      UI.showFallback('O contexto 3D foi interrompido. Você pode abrir o convite direto!');
+    });
+
+    /* Duas cenas compartilhando um único renderer (céu limpo sem nuvens) */
+    const creatorScene = new THREE.Scene();
+    creatorScene.background = new THREE.Color('#79c6f2');
+    const creatorCam = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 45);
+
+    const gameScene = new THREE.Scene();
+    const skyTargetColor = new THREE.Color(getDiff().skyColor);
+    gameScene.background = skyTargetColor.clone();
+    gameScene.fog = new THREE.Fog(skyTargetColor.getHex(), getDiff().fogNear, getDiff().fogFar);
+    const gameCam = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 90);
+
+    creatorScene.add(new THREE.HemisphereLight('#ffffff', '#4a6b3b', 1.35));
+    const cSun = new THREE.DirectionalLight('#fff7db', 1.0);
+    cSun.position.set(4, 7, 5);
+    creatorScene.add(cSun);
+
+    const hemiLight = new THREE.HemisphereLight('#ffffff', '#3d5a34', 1.24);
+    gameScene.add(hemiLight);
+    const sunLight = new THREE.DirectionalLight('#fff5d1', 1.0);
+    sunLight.position.set(10, 18, 12);
+    gameScene.add(sunLight);
+
+    /* --------------------------------------------------------
+       GERADOR DE TEXTURAS PIXEL-ART 16x16
+       -------------------------------------------------------- */
+    function makeTex(drawFn) {
+      const c = document.createElement('canvas'); c.width = c.height = 16;
+      const ctx = c.getContext('2d'); drawFn(ctx);
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    function noise(ctx, cols, n) {
+      for (let i = 0; i < n; i++) {
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.fillRect((i * 7 + (i % 3) * 2) % 16, (i * 11 + Math.floor(i / 2)) % 16, 1, 1);
+      }
+    }
+
+    const texGrassTop = makeTex((ctx) => { ctx.fillStyle = '#5eaa3b'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#4e9430', '#72c44f', '#458529', '#7ed459'], 95); });
+    const texGrassSide = makeTex((ctx) => {
+      ctx.fillStyle = '#865a35'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#6c4525', '#9c6d45', '#5a391e'], 70);
+      ctx.fillStyle = '#5eaa3b'; ctx.fillRect(0, 0, 16, 4);
+      for (let x = 0; x < 16; x += 2) ctx.fillRect(x, 4, 1, x % 4 === 0 ? 2 : 1);
+    });
+    const texDirt = makeTex((ctx) => { ctx.fillStyle = '#825733'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#694325', '#996941', '#57351a'], 85); });
+    const texCobble = makeTex((ctx) => {
+      ctx.fillStyle = '#737373'; ctx.fillRect(0, 0, 16, 16);
+      [[1, 1, 6, 5, '#9c9c9c'], [8, 1, 7, 4, '#8c8c8c'], [1, 7, 4, 4, '#949494'], [6, 6, 9, 5, '#a3a3a3'], [1, 12, 8, 3, '#8a8a8a'], [10, 12, 5, 3, '#999999']]
+        .forEach(([x, y, w, h, col]) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); });
+    });
+    const texStone = makeTex((ctx) => { ctx.fillStyle = '#7d7d7d'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#656565', '#969696', '#585858', '#a8a8a8'], 100); });
+    const texCave = makeTex((ctx) => { ctx.fillStyle = '#474957'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#363845', '#5a5d6e', '#2d2f3a'], 95); });
+    const texCrack1 = makeTex((ctx) => {
+      ctx.fillStyle = '#7a7a7a'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#666', '#929292'], 60);
+      ctx.fillStyle = '#181818'; ctx.fillRect(7, 2, 1, 4); ctx.fillRect(8, 5, 1, 3); ctx.fillRect(6, 7, 2, 1); ctx.fillRect(9, 7, 3, 1);
+    });
+    const texCrack2 = makeTex((ctx) => {
+      ctx.fillStyle = '#6f6f6f'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#575757', '#8a8a8a'], 60);
+      ctx.fillStyle = '#101010';
+      ctx.fillRect(7, 1, 1, 5); ctx.fillRect(8, 5, 1, 4); ctx.fillRect(5, 8, 3, 1); ctx.fillRect(4, 9, 2, 4);
+      ctx.fillRect(9, 7, 4, 1); ctx.fillRect(12, 8, 2, 4); ctx.fillRect(2, 3, 3, 1); ctx.fillRect(8, 11, 2, 3);
+    });
+    const texCoal = makeTex((ctx) => {
+      ctx.fillStyle = '#6e6e6e'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#585858', '#858585'], 50);
+      ctx.fillStyle = '#151515'; ctx.fillRect(2, 3, 4, 3); ctx.fillRect(9, 4, 4, 4); ctx.fillRect(4, 10, 5, 3); ctx.fillRect(11, 11, 2, 2);
+    });
+    const texWood = makeTex((ctx) => {
+      ctx.fillStyle = '#6e4726'; ctx.fillRect(0, 0, 16, 16);
+      for (let x = 0; x < 16; x += 2) { ctx.fillStyle = x % 4 === 0 ? '#57351a' : '#855832'; ctx.fillRect(x, 0, 1, 16); }
+    });
+    const texLeaves = makeTex((ctx) => { ctx.fillStyle = '#3f9134'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#2f7026', '#58b54a', '#265e1f', '#6bc95b'], 100); });
+    const texRobe = makeTex((ctx) => { ctx.fillStyle = '#6e492a'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#59391f', '#825836'], 65); });
+    const texChestFront = makeTex((ctx) => {
+      ctx.fillStyle = '#945a26'; ctx.fillRect(0, 0, 16, 16); ctx.fillStyle = '#2b1908';
+      ctx.fillRect(0, 0, 16, 1); ctx.fillRect(0, 15, 16, 1); ctx.fillRect(0, 0, 1, 16); ctx.fillRect(15, 0, 1, 16); ctx.fillRect(0, 5, 16, 1);
+      ctx.fillStyle = '#ffd54f'; ctx.fillRect(6, 4, 4, 4); ctx.fillStyle = '#5c3a14'; ctx.fillRect(7, 5, 2, 2);
+    });
+    const texChestSide = makeTex((ctx) => {
+      ctx.fillStyle = '#8a5221'; ctx.fillRect(0, 0, 16, 16); ctx.fillStyle = '#2b1908';
+      ctx.fillRect(0, 0, 16, 1); ctx.fillRect(0, 15, 16, 1); ctx.fillRect(0, 0, 1, 16); ctx.fillRect(15, 0, 1, 16); ctx.fillRect(0, 5, 16, 1);
+    });
+    const texCreeperBody = makeTex((ctx) => { ctx.fillStyle = '#48b53f'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#348c2c', '#63d158', '#2b7524', '#78e06c'], 120); });
+    const texCreeperFace = makeTex((ctx) => {
+      ctx.fillStyle = '#48b53f'; ctx.fillRect(0, 0, 16, 16); noise(ctx, ['#348c2c', '#63d158'], 70);
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(2, 3, 4, 4); ctx.fillRect(10, 3, 4, 4); ctx.fillRect(6, 7, 4, 2); ctx.fillRect(4, 9, 8, 3); ctx.fillRect(4, 12, 2, 3); ctx.fillRect(10, 12, 2, 3);
+    });
+
+    function makeFaceTex(skinHex, eyeHex) {
+      return makeTex((ctx) => {
+        ctx.fillStyle = skinHex; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = 'rgba(0,0,0,0.07)'; ctx.fillRect(0, 0, 16, 3);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(3, 6, 3, 2); ctx.fillRect(10, 6, 3, 2);
+        ctx.fillStyle = eyeHex; ctx.fillRect(4, 6, 2, 2); ctx.fillRect(10, 6, 2, 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(7, 9, 2, 1);
+        ctx.fillStyle = '#7a4431'; ctx.fillRect(6, 12, 4, 1);
+      });
+    }
+
+    function createNametagSprite(text, bg = 'rgba(0,0,0,0.62)', fg = '#ffffff', y = 2.42) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(16, 12, 224, 40, 10);
+      } else {
+        ctx.rect(16, 12, 224, 40);
+      }
+      ctx.fill();
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = fg;
+      ctx.fillText((text || 'Aventureiro').slice(0, 16), 128, 33);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(2.0, 0.5, 1);
+      sp.position.set(0, y, 0);
+      return sp;
+    }
+
+    function disposeSprite(sp) {
+      if (!sp) return;
+      if (sp.material) {
+        if (sp.material.map) sp.material.map.dispose();
+        sp.material.dispose();
+      }
+    }
+
+    const shadowTex = (() => {
+      const c = document.createElement('canvas'); c.width = c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+      g.addColorStop(0, 'rgba(0,0,0,0.44)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    function makeShadow(size = 1.1, op = 0.6) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(size, size),
+        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: op, depthWrite: false })
+      );
+      m.rotation.x = -Math.PI / 2;
+      return m;
+    }
+
+    /* --------------------------------------------------------
+       CONSTRUTOR DO PERSONAGEM + NAMETAG 3D
+       -------------------------------------------------------- */
+    function buildHeldGroup() {
+      const g = new THREE.Group();
+
+      const pickaxe = new THREE.Group();
+      const ph = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.08), new THREE.MeshLambertMaterial({ color: '#7a4d24' }));
+      ph.position.set(0, -0.04, 0.16); ph.rotation.x = Math.PI * 0.32;
+      const pb = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 0.1), new THREE.MeshLambertMaterial({ color: '#36d9ed' }));
+      pb.position.set(0, 0.18, 0.3);
+      pickaxe.add(ph, pb);
+
+      const axe = new THREE.Group();
+      const ah = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.08), new THREE.MeshLambertMaterial({ color: '#7a4d24' }));
+      ah.position.set(0, -0.04, 0.16); ah.rotation.x = Math.PI * 0.32;
+      const ab = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.24), new THREE.MeshLambertMaterial({ color: '#cfd8dc' }));
+      ab.position.set(0, 0.15, 0.34);
+      axe.add(ah, ab);
+
+      const torch = new THREE.Group();
+      const th = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.52, 0.09), new THREE.MeshLambertMaterial({ color: '#7a4d24' }));
+      th.position.set(0, 0.02, 0.18); th.rotation.x = Math.PI * 0.18;
+      const tf = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.16), new THREE.MeshBasicMaterial({ color: '#ffcf33' }));
+      tf.position.set(0, 0.31, 0.28);
+      torch.add(th, tf);
+
+      pickaxe.visible = axe.visible = torch.visible = false;
+      g.add(pickaxe, axe, torch);
+      g.userData = { pickaxe, axe, torch, flame: tf };
+      return g;
+    }
+
+    function buildCharacter(style) {
+      const outfit = OUTFITS.find((o) => o.id === style.outfitId) || OUTFITS[0];
+      const root = new THREE.Group();
+
+      const skinMat = new THREE.MeshLambertMaterial({ color: style.skinTone });
+      const faceMat = new THREE.MeshLambertMaterial({ map: makeFaceTex(style.skinTone, style.eyeColor) });
+      const hairMat = new THREE.MeshLambertMaterial({ color: style.hairColor });
+      const shirtMat = new THREE.MeshLambertMaterial({ color: outfit.shirt });
+      const detailMat = new THREE.MeshLambertMaterial({ color: outfit.detail });
+      const pantsMat = new THREE.MeshLambertMaterial({ color: outfit.pants });
+      const shoeMat = new THREE.MeshLambertMaterial({ color: outfit.shoes });
+
+      const leftLeg = new THREE.Group(); leftLeg.position.set(-0.14, 0.68, 0);
+      const leftPant = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.52, 0.26), pantsMat);
+      leftPant.position.set(0, -0.26, 0);
+      const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.3), shoeMat);
+      leftShoe.position.set(0, -0.6, 0.02);
+      leftLeg.add(leftPant, leftShoe);
+
+      const rightLeg = new THREE.Group(); rightLeg.position.set(0.14, 0.68, 0);
+      const rightPant = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.52, 0.26), pantsMat);
+      rightPant.position.set(0, -0.26, 0);
+      const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.3), shoeMat);
+      rightShoe.position.set(0, -0.6, 0.02);
+      rightLeg.add(rightPant, rightShoe);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.66, 0.28), shirtMat);
+      torso.position.set(0, 1.01, 0);
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.3), detailMat);
+      belt.position.set(0, 0.78, 0);
+      const emblem = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.04), detailMat);
+      emblem.position.set(0, 1.06, -0.15);
+
+      const leftArm = new THREE.Group(); leftArm.position.set(-0.38, 1.24, 0);
+      const la1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.24), shirtMat); la1.position.set(0, -0.14, 0);
+      const la2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 0.22), skinMat); la2.position.set(0, -0.44, 0);
+      leftArm.add(la1, la2);
+
+      const rightArm = new THREE.Group(); rightArm.position.set(0.38, 1.24, 0);
+      const ra1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.24), shirtMat); ra1.position.set(0, -0.14, 0);
+      const ra2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 0.22), skinMat); ra2.position.set(0, -0.44, 0);
+      const heldItemGroup = buildHeldGroup();
+      heldItemGroup.position.set(0, -0.52, -0.12);
+      heldItemGroup.rotation.y = Math.PI;
+      rightArm.add(ra1, ra2, heldItemGroup);
+
+      const head = new THREE.Group(); head.position.set(0, 1.62, 0);
+      head.add(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.56), [skinMat, skinMat, skinMat, skinMat, skinMat, faceMat]));
+
+      if (style.hairStyle !== 'careca') {
+        const hb = (w, h, d, x, y, z) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hairMat);
+          m.position.set(x, y, z);
+          head.add(m);
+        };
+        hb(0.6, 0.14, 0.6, 0, 0.27, 0);
+        hb(0.6, 0.42, 0.12, 0, 0.02, 0.26);
+        hb(0.1, 0.3, 0.54, -0.27, 0.08, 0);
+        hb(0.1, 0.3, 0.54, 0.27, 0.08, 0);
+        if (style.hairStyle === 'franja') {
+          hb(0.6, 0.16, 0.12, 0, 0.16, -0.26);
+          hb(0.2, 0.12, 0.12, -0.18, 0.06, -0.27);
+        } else {
+          hb(0.6, 0.11, 0.12, 0, 0.19, -0.26);
+        }
+        if (style.hairStyle === 'longo') {
+          hb(0.6, 0.58, 0.14, 0, -0.28, 0.26);
+          hb(0.12, 0.42, 0.22, -0.27, -0.18, 0.14);
+          hb(0.12, 0.42, 0.22, 0.27, -0.18, 0.14);
+        } else if (style.hairStyle === 'espetado') {
+          hb(0.14, 0.22, 0.14, -0.16, 0.42, -0.06);
+          hb(0.16, 0.28, 0.16, 0, 0.45, -0.02);
+          hb(0.14, 0.2, 0.14, 0.17, 0.4, -0.08);
+        } else if (style.hairStyle === 'coque') {
+          hb(0.28, 0.28, 0.24, 0, 0.34, 0.3);
+        }
+      }
+
+      const nameSprite = createNametagSprite(getPlayerName(), 'rgba(0,0,0,0.62)', '#ffffff', 2.46);
+      root.add(leftLeg, rightLeg, torso, belt, emblem, leftArm, rightArm, head, nameSprite);
+      root.userData = { leftLeg, rightLeg, leftArm, rightArm, head, heldItemGroup, nameSprite };
+      return root;
+    }
+
+    /* --------------------------------------------------------
+       TELA 1: PREVIEW 3D (CÂMERA MAIS AFASTADA E ENQUADRADA)
+       -------------------------------------------------------- */
+    const ped = new THREE.Mesh(
+      new THREE.BoxGeometry(2.2, 0.5, 2.2),
+      [
+        new THREE.MeshLambertMaterial({ map: texGrassSide }),
+        new THREE.MeshLambertMaterial({ map: texGrassSide }),
+        new THREE.MeshLambertMaterial({ map: texGrassTop }),
+        new THREE.MeshLambertMaterial({ map: texDirt }),
+        new THREE.MeshLambertMaterial({ map: texGrassSide }),
+        new THREE.MeshLambertMaterial({ map: texGrassSide })
+      ]
+    );
+    ped.position.set(0, -0.25, 0);
+    creatorScene.add(ped);
+    const pedSh = makeShadow(1.3, 0.55);
+    pedSh.position.set(0, 0.01, 0);
+    creatorScene.add(pedSh);
+
+    let previewChar = buildCharacter(PLAYER_STYLE);
+    let previewYaw = Math.PI;
+    previewChar.rotation.y = previewYaw;
+    creatorScene.add(previewChar);
+
+    let dragging = false, lastX = 0;
+    const dragZone = document.getElementById('previewDragZone');
+    dragZone.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; });
+    window.addEventListener('pointermove', (e) => {
+      if (dragging) {
+        previewYaw += (e.clientX - lastX) * 0.013;
+        lastX = e.clientX;
+      }
+    });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointercancel', () => { dragging = false; });
+
+    function refreshPreview() {
+      disposeSprite(previewChar.userData.nameSprite);
+      creatorScene.remove(previewChar);
+      previewChar = buildCharacter(PLAYER_STYLE);
+      previewChar.rotation.y = previewYaw;
+      creatorScene.add(previewChar);
+    }
+    UI.hooks.onStyleChange = refreshPreview;
+
+    /* --------------------------------------------------------
+       MUNDO 3D: CHÃO INSTANCED, VILA, ACAMPAMENTO E MONTANHA
+       -------------------------------------------------------- */
+    const aabbs = [];
+    const addAABB = (minX, maxX, minZ, maxZ) => {
+      const a = { minX, maxX, minZ, maxZ, active: true };
+      aabbs.push(a);
+      return a;
+    };
+
+    // Chão em InstancedMesh (28x32)
+    const groundGeo = new THREE.BoxGeometry(1, 0.6, 1);
+    const grassTileMat = new THREE.MeshLambertMaterial({ map: texGrassTop });
+    const groundInst = new THREE.InstancedMesh(groundGeo, grassTileMat, 28 * 32);
+    const dummy = new THREE.Object3D();
+    let gi = 0;
+    for (let x = -14; x < 14; x++) {
+      for (let z = -15; z < 17; z++) {
+        dummy.position.set(x + 0.5, -0.3, z + 0.5);
+        dummy.updateMatrix();
+        groundInst.setMatrixAt(gi++, dummy.matrix);
+      }
+    }
+    groundInst.instanceMatrix.needsUpdate = true;
+    gameScene.add(groundInst);
+
+    // Caminho de paralelepípedo reto do spawn até a montanha
+    const pathGeo = new THREE.BoxGeometry(3.4, 0.05, 16.5);
+    const pathMat = new THREE.MeshLambertMaterial({ map: texCobble });
+    pathMat.map.wrapS = pathMat.map.wrapT = THREE.RepeatWrapping;
+    pathMat.map.repeat.set(3, 12);
+    const pathMesh = new THREE.Mesh(pathGeo, pathMat);
+    pathMesh.position.set(0, 0.02, 2.2);
+    gameScene.add(pathMesh);
+
+    // Barracas de acampamento
+    function addTent(x, z, color, rotY) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z); g.rotation.y = rotY;
+      const mat = new THREE.MeshLambertMaterial({ color });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.2, 2.6), new THREE.MeshLambertMaterial({ color: '#5c4028' }));
+      base.position.set(0, 0.1, 0);
+      const left = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.0, 2.5), mat);
+      left.position.set(-0.68, 0.95, 0); left.rotation.z = -0.58;
+      const right = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.0, 2.5), mat);
+      right.position.set(0.68, 0.95, 0); right.rotation.z = 0.58;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 2.6), new THREE.MeshLambertMaterial({ color: '#ffe082' }));
+      top.position.set(0, 1.72, 0);
+      const sh = makeShadow(3.3, 0.45); sh.position.set(0, 0.02, 0);
+      g.add(base, left, right, top, sh);
+      gameScene.add(g);
+      addAABB(x - 1.45, x + 1.45, z - 1.4, z + 1.4);
+    }
+    addTent(-6.2, 8.2, '#d9534f', 0.42);
+    addTent(6.2, 8.8, '#2980b9', -0.45);
+
+    // Fogueira aconchegante
+    const campGroup = new THREE.Group();
+    campGroup.position.set(-3.8, 0, 6.8);
+    const logMat = new THREE.MeshLambertMaterial({ map: texWood });
+    const l1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.2, 0.24), logMat); l1.position.set(0, 0.12, 0); l1.rotation.y = 0.5;
+    const l2 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.2, 0.24), logMat); l2.position.set(0, 0.12, 0); l2.rotation.y = -0.5;
+    const fireCore = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.45), new THREE.MeshBasicMaterial({ color: '#ff8800' }));
+    fireCore.position.set(0, 0.36, 0);
+    const fireTop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.35, 0.28), new THREE.MeshBasicMaterial({ color: '#ffee55' }));
+    fireTop.position.set(0, 0.72, 0);
+    const campLight = new THREE.PointLight('#ff9933', 2.0, 10, 1.4);
+    campLight.position.set(0, 1.2, 0);
+    campGroup.add(l1, l2, fireCore, fireTop, campLight);
+    gameScene.add(campGroup);
+    addAABB(-4.4, -3.2, 6.2, 7.4);
+
+    // NPC ALDEÃO (Villager) em (2.0, 0, 6.2)
+    const villager = new THREE.Group();
+    villager.position.set(2.0, 0, 6.2);
+    const vSkin = new THREE.MeshLambertMaterial({ color: '#c48d63' });
+    const vRobe = new THREE.MeshLambertMaterial({ map: texRobe });
+    const vBody = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 0.38), vRobe); vBody.position.set(0, 0.55, 0);
+    const vArms = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.28, 0.3), vRobe); vArms.position.set(0, 0.88, -0.2);
+    const vHead = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.72, 0.56), vSkin); vHead.position.set(0, 1.46, 0);
+    const vBrow = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, 0.06), new THREE.MeshLambertMaterial({ color: '#472c18' }));
+    vBrow.position.set(0, 1.56, -0.29);
+    const vNose = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.18), new THREE.MeshLambertMaterial({ color: '#b37a52' }));
+    vNose.position.set(0, 1.36, -0.34);
+    const vEyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.04), new THREE.MeshBasicMaterial({ color: '#3da34d' })); vEyeL.position.set(-0.14, 1.48, -0.29);
+    const vEyeR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.04), new THREE.MeshBasicMaterial({ color: '#3da34d' })); vEyeR.position.set(0.14, 1.48, -0.29);
+    const vTag = createNametagSprite('Aldeão', 'rgba(0,0,0,0.62)', '#ffe252', 2.25);
+    const vExcl = createNametagSprite('!', 'rgba(217,153,22,0.95)', '#ffffff', 2.85);
+    vExcl.scale.set(0.65, 0.65, 1);
+    const vSh = makeShadow(1.1, 0.55); vSh.position.set(0, 0.02, 0);
+    villager.add(vBody, vArms, vHead, vBrow, vNose, vEyeL, vEyeR, vTag, vExcl, vSh);
+    const villagerHit = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.3, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
+    villagerHit.position.set(0, 1.15, 0);
+    villagerHit.userData = { kind: 'villager' };
+    villager.add(villagerHit);
+    gameScene.add(villager);
+    addAABB(1.55, 2.45, 5.75, 6.65);
+
+    const clickable = [villagerHit];
+
+    // Pedras de cobertura (bloqueiam movimento, flechas E visão do Creeper)
+    const coverRocks = [];
+    const stoneMat = new THREE.MeshLambertMaterial({ map: texStone });
+    [
+      [-2.2, 1.0, 1.7, 1.8, 1.7],
+      [2.2, 0.8, 1.7, 1.8, 1.7],
+      [-4.7, -3.9, 1.6, 1.7, 1.6],
+      [5.8, -0.5, 1.5, 1.6, 1.5]
+    ].forEach(([x, z, w, h, d]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stoneMat);
+      m.position.set(x, h / 2, z);
+      const sh = makeShadow(Math.max(w, d) * 1.25, 0.48); sh.position.set(x, 0.02, z);
+      gameScene.add(m, sh);
+      const box = { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 };
+      addAABB(box.minX, box.maxX, box.minZ, box.maxZ);
+      coverRocks.push(box);
+    });
+
+    // Teste 2D segmento vs AABB para oclusão do campo de visão
+    function segIntersectsAABB(ax, az, bx, bz, box) {
+      let t0 = 0, t1 = 1;
+      const dx = bx - ax, dz = bz - az;
+      const clip = (p, q) => {
+        if (Math.abs(p) < 1e-8) return q >= 0;
+        const r = q / p;
+        if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+        else { if (r < t0) return false; if (r < t1) t1 = r; }
+        return true;
+      };
+      return (
+        clip(-dx, ax - box.minX) &&
+        clip(dx, box.maxX - ax) &&
+        clip(-dz, az - box.minZ) &&
+        clip(dz, box.maxZ - az)
+      );
+    }
+    const isLOSClear = (ax, az, bx, bz) => !coverRocks.some((b) => segIntersectsAABB(ax, az, bx, bz, b));
+
+    // Árvore cortável (-6.0, 0, -1.2)
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(-6.0, 0, -1.2);
+    const tTrunk = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.5, 0.85), new THREE.MeshLambertMaterial({ map: texWood }));
+    tTrunk.position.set(0, 1.25, 0);
+    const tLeaves = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.6, 2.3), new THREE.MeshLambertMaterial({ map: texLeaves }));
+    tLeaves.position.set(0, 2.9, 0);
+    const tSh = makeShadow(2.4, 0.45); tSh.position.set(0, 0.02, 0);
+    treeGroup.add(tTrunk, tLeaves, tSh);
+    gameScene.add(treeGroup);
+    const treeCol = addAABB(-6.55, -5.45, -1.75, -0.65);
+    const treeState = { kind: 'tree', x: -6.0, z: -1.2, hp: 2, cut: false, shake: 0 };
+    tTrunk.userData = treeState; tLeaves.userData = treeState;
+    clickable.push(tTrunk, tLeaves);
+
+    // Itens coletáveis
+    function createPickup(x, z, type, buildObj, color) {
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const obj = buildObj(); obj.position.set(0, 0.95, 0);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.54, 0.78, 22),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
+      );
+      ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.04, 0);
+      const sh = makeShadow(1.0, 0.45); sh.position.set(0, 0.02, 0);
+      g.add(obj, ring, sh);
+      gameScene.add(g);
+      return { x, z, type, group: g, obj, collected: false };
+    }
+
+    const pPickaxe = createPickup(-4.8, 2.8, 'pickaxe', () => {
+      const m = new THREE.Group();
+      m.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.76, 0.12), new THREE.MeshLambertMaterial({ color: '#7a4d24' })));
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.14), new THREE.MeshLambertMaterial({ color: '#36d9ed', emissive: '#147a87', emissiveIntensity: 0.45 }));
+      h.position.set(0, 0.32, 0); m.add(h); return m;
+    }, '#36d9ed');
+
+    const pAxe = createPickup(5.0, 2.4, 'axe', () => {
+      const m = new THREE.Group();
+      m.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.76, 0.12), new THREE.MeshLambertMaterial({ color: '#7a4d24' })));
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.34), new THREE.MeshLambertMaterial({ color: '#eceff1', emissive: '#607d8b', emissiveIntensity: 0.4 }));
+      b.position.set(0, 0.25, 0.14); m.add(b); return m;
+    }, '#e0e7eb');
+
+    const pCoal = createPickup(3.8, -3.4, 'coal', () =>
+      new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.74, 0.74), new THREE.MeshLambertMaterial({ map: texCoal, emissive: '#262626', emissiveIntensity: 0.4 })),
+      '#ffd54f'
+    );
+    const pickups = [pPickaxe, pAxe, pCoal];
+
+    // MONTANHA E CAVERNA (Z = -5.8 a -13.8 — área segura contra monstros!)
+    const caveMat = new THREE.MeshLambertMaterial({ map: texCave });
+    const box1 = new THREE.BoxGeometry(1, 1, 1);
+    const roofGroup = new THREE.Group();
+    gameScene.add(roofGroup);
+
+    const placeBlock = (x, y, z, mat, toRoof = false) => {
+      const m = new THREE.Mesh(box1, mat);
+      m.position.set(x, y + 0.5, z);
+      (toRoof ? roofGroup : gameScene).add(m);
+    };
+
+    const caveFloor = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.12, 8.2), caveMat);
+    caveFloor.position.set(0, 0.02, -9.9);
+    gameScene.add(caveFloor);
+
+    const grassTopMat = new THREE.MeshLambertMaterial({ map: texGrassTop });
+    for (let x = -6; x <= 6; x++) {
+      for (let y = 0; y <= 4; y++) {
+        if (Math.abs(x) <= 1.8 && y <= 1) continue;
+        if (y === 4 && Math.abs(x) > 4) continue;
+        placeBlock(x, y, -6.0, y === 4 ? grassTopMat : stoneMat, y >= 2 && Math.abs(x) <= 2);
+      }
+    }
+    addAABB(-6.6, -1.95, -6.55, -5.45);
+    addAABB(1.95, 6.6, -6.55, -5.45);
+
+    for (let z = -13.5; z <= -6.5; z++) {
+      for (let y = 0; y <= 3; y++) { placeBlock(-6, y, z, caveMat); placeBlock(6, y, z, caveMat); }
+    }
+    for (let x = -6; x <= 6; x++) {
+      for (let y = 0; y <= 3; y++) placeBlock(x, y, -13.5, caveMat);
+    }
+    addAABB(-6.6, -5.4, -14.0, -6.0);
+    addAABB(5.4, 6.6, -14.0, -6.0);
+    addAABB(-6.6, 6.6, -14.0, -12.9);
+
+    for (let x = -5; x <= 5; x++) {
+      for (let z = -12.5; z <= -6.5; z++) placeBlock(x, 3, z, stoneMat, true);
+    }
+
+    // 3 blocos grandes quebráveis na entrada da montanha
+    const sealBlocks = [];
+    [-1.25, 0, 1.25].forEach((bx, idx) => {
+      const col = addAABB(bx - 0.63, bx + 0.63, -6.55, -5.45);
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1.22, 2.3, 1.1),
+        new THREE.MeshLambertMaterial({ map: texCrack1 })
+      );
+      mesh.position.set(bx, 1.15, -6.0);
+      mesh.userData = { kind: 'seal', idx, hp: 2, broken: false, col, scale: 1 };
+      clickable.push(mesh);
+      gameScene.add(mesh);
+      sealBlocks.push(mesh);
+    });
+
+    // Baú do tesouro em (0, 0, -11.3)
+    const chestGroup = new THREE.Group();
+    chestGroup.position.set(0, 0, -11.3);
+    const carpet = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 2.2), new THREE.MeshLambertMaterial({ color: '#c0392b' }));
+    carpet.position.set(0, 0.07, 0);
+    const carpetTrim = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 2.4), new THREE.MeshLambertMaterial({ color: '#f1c40f' }));
+    carpetTrim.position.set(0, 0.04, 0);
+    const chBase = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.68, 0.98),
+      [
+        new THREE.MeshLambertMaterial({ map: texChestSide }),
+        new THREE.MeshLambertMaterial({ map: texChestSide }),
+        new THREE.MeshLambertMaterial({ map: texChestSide }),
+        new THREE.MeshLambertMaterial({ map: texChestSide }),
+        new THREE.MeshLambertMaterial({ map: texChestFront }),
+        new THREE.MeshLambertMaterial({ map: texChestSide })
+      ]
+    );
+    chBase.position.set(0, 0.48, 0);
+    chBase.userData = { kind: 'chest' };
+    clickable.push(chBase);
+
+    const lidPivot = new THREE.Group();
+    lidPivot.position.set(0, 0.82, -0.49);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.36, 0.98), new THREE.MeshLambertMaterial({ map: texChestSide }));
+    lid.position.set(0, 0.18, 0.49);
+    lidPivot.add(lid);
+
+    // Bolo voxel com 6 velas acesas (Naian - 6 anos)
+    const cake = new THREE.Group();
+    cake.position.set(0, 0.56, 0);
+    const cakeBase = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.38, 0.96), new THREE.MeshLambertMaterial({ color: '#b5743c' }));
+    const cakeFrosting = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.14, 1.0), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+    cakeFrosting.position.set(0, 0.22, 0);
+    cake.add(cakeBase, cakeFrosting);
+    const flames = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const cx = Math.cos(a) * 0.28, cz = Math.sin(a) * 0.28;
+      const cd = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.26, 0.08), new THREE.MeshLambertMaterial({ color: i % 2 === 0 ? '#ff477e' : '#4cc9f0' }));
+      cd.position.set(cx, 0.4, cz);
+      const fl = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.09), new THREE.MeshBasicMaterial({ color: '#ffeb3b' }));
+      fl.position.set(cx, 0.58, cz);
+      cake.add(cd, fl); flames.push(fl);
+    }
+    cake.visible = false;
+    chestGroup.add(carpetTrim, carpet, chBase, lidPivot, cake);
+    gameScene.add(chestGroup);
+    addAABB(-1.1, 1.1, -12.1, -10.5);
+
+    /* --------------------------------------------------------
+       MONSTROS: CREEPER (ROTA AMPLA NO MAPA) + ZUMBI + ESQUELETO
+       -------------------------------------------------------- */
+    const CREEPER_PATH = [
+      { x: -2.8, z: -3.9 },
+      { x: 0.4,  z: -4.2 },
+      { x: 4.8,  z: -4.0 },
+      { x: 8.1,  z: -2.5 },
+      { x: 8.1,  z: 2.8 },
+      { x: 4.5,  z: 4.3 },
+      { x: 0.0,  z: 3.6 },
+      { x: -4.6, z: 4.2 },
+      { x: -8.0, z: 2.5 },
+      { x: -7.9, z: -2.4 },
+      { x: -3.5, z: -2.4 }
+    ];
+
+    const ZOMBIE_PATH = [
+      { x: 4.15, z: -2.0 },
+      { x: 4.15, z: 2.9 },
+      { x: -0.1, z: 2.9 },
+      { x: -0.1, z: -2.6 }
+    ];
+
+    const SKELETON_PATH = [
+      { x: -2.9, z: -3.8 },
+      { x: 3.1,  z: -3.8 },
+      { x: 3.5,  z: -1.8 },
+      { x: -2.8, z: -1.8 }
+    ];
+
+    const creeper = new THREE.Group();
+    const crMat = new THREE.MeshLambertMaterial({ map: texCreeperBody });
+    const crFace = new THREE.MeshLambertMaterial({ map: texCreeperFace });
+    const crHead = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), [crMat, crMat, crMat, crMat, crFace, crMat]);
+    crHead.position.set(0, 1.5, 0);
+    const crBody = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.86, 0.32), crMat);
+    crBody.position.set(0, 0.82, 0);
+    const crLegs = [[-0.16, 0.18], [0.16, 0.18], [-0.16, -0.18], [0.16, -0.18]].map(([lx, lz]) => {
+      const l = new THREE.Group(); l.position.set(lx, 0.42, lz);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.42, 0.22), crMat); m.position.set(0, -0.21, 0);
+      l.add(m); creeper.add(l); return l;
+    });
+    const crSh = makeShadow(1.2, 0.58); crSh.position.set(0, 0.02, 0);
+    creeper.add(crHead, crBody, crSh);
+
+    const coneMat = new THREE.MeshBasicMaterial({ color: '#a6e22e', transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+    let coneMesh = null;
+    function rebuildCreeperCone() {
+      if (coneMesh) { creeper.remove(coneMesh); coneMesh.geometry.dispose(); }
+      const d = getDiff();
+      const half = THREE.MathUtils.degToRad(d.creeperViewAngleDeg);
+      coneMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(d.creeperViewDist, 22, Math.PI / 2 - half, half * 2),
+        coneMat
+      );
+      coneMesh.rotation.x = -Math.PI / 2;
+      coneMesh.rotation.z = Math.PI;
+      coneMesh.position.set(0, 0.04, 0);
+      creeper.add(coneMesh);
+    }
+    rebuildCreeperCone();
+    gameScene.add(creeper);
+
+    const crState = { x: CREEPER_PATH[0].x, z: CREEPER_PATH[0].z, wp: 1, yaw: Math.PI / 2, fuse: 0, mode: 'patrol', respawn: 0, walkT: 0 };
+
+    // Zumbi (modo Impossível)
+    function buildZombie() {
+      const g = new THREE.Group();
+      const skin = new THREE.MeshLambertMaterial({ color: '#5c9c43' });
+      const shirt = new THREE.MeshLambertMaterial({ color: '#2b8a8a' });
+      const pants = new THREE.MeshLambertMaterial({ color: '#34498a' });
+      const eyeGlow = new THREE.MeshBasicMaterial({ color: '#ff3b30' });
+
+      const legs = [-0.14, 0.14].map((lx) => {
+        const l = new THREE.Group(); l.position.set(lx, 0.56, 0);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.56, 0.24), pants);
+        m.position.set(0, -0.28, 0);
+        l.add(m); g.add(l); return l;
+      });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.66, 0.28), shirt); body.position.set(0, 0.89, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.54, 0.54), skin); head.position.set(0, 1.49, 0);
+      const eL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.04), eyeGlow); eL.position.set(-0.13, 1.52, 0.28);
+      const eR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.04), eyeGlow); eR.position.set(0.13, 1.52, 0.28);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.04), new THREE.MeshBasicMaterial({ color: '#243d1a' }));
+      mouth.position.set(0, 1.36, 0.28);
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.58), skin); armL.position.set(-0.36, 1.12, 0.28);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.58), skin); armR.position.set(0.36, 1.12, 0.28);
+      const sh = makeShadow(1.15, 0.55); sh.position.set(0, 0.02, 0);
+      g.add(body, head, eL, eR, mouth, armL, armR, sh);
+      g.userData = { legs };
+      return g;
+    }
+
+    // Esqueleto arqueiro (modo Impossível)
+    function buildSkeleton() {
+      const g = new THREE.Group();
+      const bone = new THREE.MeshLambertMaterial({ color: '#dcdcd4' });
+      const dark = new THREE.MeshBasicMaterial({ color: '#1b1b1b' });
+      const eyeGlow = new THREE.MeshBasicMaterial({ color: '#ff8a80' });
+      const bowWood = new THREE.MeshLambertMaterial({ color: '#7a4d24' });
+
+      const legs = [-0.13, 0.13].map((lx) => {
+        const l = new THREE.Group(); l.position.set(lx, 0.58, 0);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.14), bone);
+        m.position.set(0, -0.29, 0);
+        l.add(m); g.add(l); return l;
+      });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.64, 0.2), bone); body.position.set(0, 0.9, 0);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.22), dark); rib.position.set(0, 0.92, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.52), bone); head.position.set(0, 1.48, 0);
+      const eL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.04), dark); eL.position.set(-0.12, 1.5, 0.26);
+      const eR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.04), dark); eR.position.set(0.12, 1.5, 0.26);
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), eyeGlow); pL.position.set(-0.12, 1.5, 0.28);
+      const pR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), eyeGlow); pR.position.set(0.12, 1.5, 0.28);
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.04), dark); mouth.position.set(0, 1.33, 0.26);
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.52), bone); armL.position.set(-0.29, 1.12, 0.22);
+      const armR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.54), bone); armR.position.set(0.29, 1.12, 0.26);
+
+      const bow = new THREE.Group(); bow.position.set(0.29, 1.12, 0.54);
+      const bMain = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.08), bowWood);
+      const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.16), bowWood); bTop.position.set(0, 0.3, -0.06);
+      const bBot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.16), bowWood); bBot.position.set(0, -0.3, -0.06);
+      const bStr = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.58, 0.03), new THREE.MeshBasicMaterial({ color: '#f5f5f5' }));
+      bStr.position.set(0, 0, -0.14);
+      bow.add(bMain, bTop, bBot, bStr);
+
+      const sh = makeShadow(1.05, 0.52); sh.position.set(0, 0.02, 0);
+      g.add(body, rib, head, eL, eR, pL, pR, mouth, armL, armR, bow, sh);
+      g.userData = { legs };
+      return g;
+    }
+
+    const zombie = buildZombie();
+    const skeleton = buildSkeleton();
+    zombie.visible = false;
+    skeleton.visible = false;
+    gameScene.add(zombie, skeleton);
+
+    const zState = { x: ZOMBIE_PATH[0].x, z: ZOMBIE_PATH[0].z, wp: 1, yaw: 0, walkT: 0 };
+    const sState = { x: SKELETON_PATH[0].x, z: SKELETON_PATH[0].z, wp: 1, yaw: 0, walkT: 0, cooldown: 1.5 };
+
+    // Flechas do Esqueleto
+    const arrows = [];
+    const arrowShaftGeo = new THREE.BoxGeometry(0.06, 0.06, 0.7);
+    const arrowTipGeo = new THREE.BoxGeometry(0.1, 0.1, 0.14);
+    const arrowShaftMat = new THREE.MeshLambertMaterial({ color: '#8b5a2b' });
+    const arrowTipMat = new THREE.MeshBasicMaterial({ color: '#ffd54f' });
+    function clearArrows() {
+      arrows.forEach((a) => gameScene.remove(a.mesh));
+      arrows.length = 0;
+    }
+    function spawnArrow(ox, oz, tx, tz) {
+      const dx = tx - ox, dz = tz - oz;
+      const len = Math.max(0.01, Math.hypot(dx, dz));
+      const speed = 6.2;
+      const vx = (dx / len) * speed, vz = (dz / len) * speed;
+      const g = new THREE.Group();
+      const sh = new THREE.Mesh(arrowShaftGeo, arrowShaftMat);
+      const tip = new THREE.Mesh(arrowTipGeo, arrowTipMat);
+      tip.position.set(0, 0, 0.36);
+      g.add(sh, tip);
+      g.position.set(ox, 1.15, oz);
+      g.rotation.y = Math.atan2(vx, vz);
+      gameScene.add(g);
+      arrows.push({ mesh: g, vx, vz, life: 2.0 });
+      Sound.arrow();
+    }
+
+    /* --------------------------------------------------------
+       ESTADO GLOBAL DO JOGO, TIMERS, INVENTÁRIO E JOGADOR
+       -------------------------------------------------------- */
+    const activeTimers = [];
+    const addTimer = (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      activeTimers.push(id);
+      return id;
+    };
+    const clearTimers = () => {
+      while (activeTimers.length) clearTimeout(activeTimers.pop());
+    };
+
+    const inv = { pickaxe: false, axe: false, coal: false, wood: false, torch: false, chestOpened: false };
+    let blocksBroken = 0;
+    let enteredCaveWithTorch = false;
+    let lidTarget = 0;
+    let cakeTargetY = 0.56;
+    let camShake = 0;
+
+    let playerMesh = buildCharacter(PLAYER_STYLE);
+    const pShadow = makeShadow(1.0, 0.6); pShadow.position.set(0, 0.02, 0);
+    gameScene.add(pShadow);
+    const torchLight = new THREE.PointLight('#ffaa44', 0, 15, 1.35);
+    torchLight.position.set(0.35, 1.85, -0.35);
+    playerMesh.add(torchLight);
+    gameScene.add(playerMesh);
+
+    const pState = { x: 0, z: 9.5, yaw: 0, walkT: 0, swingT: 0, frozen: false };
+    const MOUNTAIN_SAFE_Z = -5.2;
+    const isPlayerInsideMountain = () => pState.z <= MOUNTAIN_SAFE_Z;
+    let hearts = getDiff().hearts;
+    let invulnTimer = 0;
+    let talkedToVillager = false;
+    let lastVillagerWarn = -10;
+
+    function syncHeldItem() {
+      const hd = playerMesh.userData.heldItemGroup?.userData;
+      if (!hd) return;
+      hd.torch.visible = inv.torch;
+      hd.pickaxe.visible = !inv.torch && inv.pickaxe && (inv.wood || !inv.axe);
+      hd.axe.visible = !inv.torch && inv.axe && !inv.wood;
+    }
+
+    function setPlayerBlink(hidden) {
+      playerMesh.children.forEach((ch) => {
+        if (!ch.isLight && !ch.isSprite) ch.visible = !hidden;
+      });
+    }
+
+    function rebuildPlayerMesh() {
+      playerMesh.remove(torchLight);
+      disposeSprite(playerMesh.userData.nameSprite);
+      gameScene.remove(playerMesh);
+      playerMesh = buildCharacter(PLAYER_STYLE);
+      playerMesh.position.set(pState.x, 0, pState.z);
+      playerMesh.rotation.y = pState.yaw;
+      playerMesh.add(torchLight);
+      gameScene.add(playerMesh);
+      syncHeldItem();
+    }
+
+    const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+
+    function applyDifficulty() {
+      const diff = getDiff();
+      rebuildCreeperCone();
+      hearts = diff.hearts;
+      invulnTimer = 0;
+      setPlayerBlink(false);
+      UI.updateHearts(hearts, diff.hearts);
+      if (diff.hasExtraMonsters) {
+        if (dist2(pState.x, pState.z, zState.x, zState.z) < 3.2) {
+          zState.x = ZOMBIE_PATH[0].x; zState.z = ZOMBIE_PATH[0].z; zState.wp = 1;
+        }
+        if (dist2(pState.x, pState.z, sState.x, sState.z) < 3.2) {
+          sState.x = SKELETON_PATH[0].x; sState.z = SKELETON_PATH[0].z; sState.wp = 1;
+        }
+        zombie.visible = true;
+        skeleton.visible = true;
+      } else {
+        zombie.visible = false;
+        skeleton.visible = false;
+        clearArrows();
+      }
+    }
+    UI.hooks.onDifficultyChange = applyDifficulty;
+
+    /* Partículas 3D */
+    const particles = [];
+    const pGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+    function burst(pos, colors, count = 14, speed = 4.2, isConfetti = false) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(pGeo, new THREE.MeshLambertMaterial({ color: colors[i % colors.length] }));
+        m.position.copy(pos);
+        const a = Math.random() * Math.PI * 2;
+        const s = speed * (0.4 + Math.random() * 0.75);
+        m.userData = {
+          vx: Math.cos(a) * s,
+          vy: (isConfetti ? 5.2 : 2.8) + Math.random() * 2.5,
+          vz: Math.sin(a) * s,
+          life: isConfetti ? 2.4 : 0.9,
+          maxLife: isConfetti ? 2.4 : 0.9
+        };
+        gameScene.add(m); particles.push(m);
+      }
+    }
+
+    /* Reset completo da missão */
+    function resetMission() {
+      clearTimers();
+      clearArrows();
+      Sound.stopSizzle();
+      UI.closeDialogue();
+      document.getElementById('boomModal').classList.remove('open');
+      document.getElementById('creeperAlert').classList.remove('show');
+
+      const diff = getDiff();
+      hearts = diff.hearts;
+      invulnTimer = 0;
+      setPlayerBlink(false);
+      UI.updateHearts(hearts, diff.hearts);
+
+      pState.x = 0; pState.z = 9.5; pState.yaw = 0; pState.swingT = 0; pState.frozen = false;
+      talkedToVillager = false;
+      vExcl.visible = true;
+      inv.pickaxe = inv.axe = inv.coal = inv.wood = inv.torch = inv.chestOpened = false;
+      blocksBroken = 0; enteredCaveWithTorch = false;
+      lidTarget = 0; cakeTargetY = 0.56; cake.visible = false;
+      torchLight.intensity = 0;
+      syncHeldItem();
+
+      pickups.forEach((p) => { p.collected = false; p.group.visible = true; });
+      treeState.hp = 2; treeState.cut = false; treeState.shake = 0; treeGroup.visible = true; treeCol.active = true;
+      sealBlocks.forEach((sb) => {
+        sb.userData.hp = 2; sb.userData.broken = false; sb.visible = true;
+        sb.userData.col.active = true; sb.userData.scale = 1;
+        sb.material.map = texCrack1; sb.material.needsUpdate = true;
+      });
+      roofGroup.visible = true;
+
+      crState.x = CREEPER_PATH[0].x; crState.z = CREEPER_PATH[0].z; crState.wp = 1; crState.yaw = Math.PI / 2;
+      crState.fuse = 0; crState.mode = 'patrol'; crState.respawn = 0;
+      creeper.position.set(crState.x, 0, crState.z);
+      creeper.visible = true; creeper.scale.setScalar(1);
+      crMat.color.set('#ffffff'); crFace.color.set('#ffffff');
+
+      zState.x = ZOMBIE_PATH[0].x; zState.z = ZOMBIE_PATH[0].z; zState.wp = 1; zState.yaw = 0;
+      sState.x = SKELETON_PATH[0].x; sState.z = SKELETON_PATH[0].z; sState.wp = 1; sState.yaw = 0; sState.cooldown = 1.6;
+      zombie.position.set(zState.x, 0, zState.z);
+      skeleton.position.set(sState.x, 0, sState.z);
+      zombie.visible = diff.hasExtraMonsters;
+      skeleton.visible = diff.hasExtraMonsters;
+
+      UI.updateMissionHUD({ talkedToVillager, inv, blocksBroken, enteredCaveWithTorch });
+    }
+    UI.hooks.onResetMission = resetMission;
+
+    /* Colisão círculo vs AABBs */
+    function resolvePos(x, z, r = 0.42) {
+      let cx = THREE.MathUtils.clamp(x, -11.5, 11.5);
+      let cz = THREE.MathUtils.clamp(z, -12.6, 12.2);
+      for (const a of aabbs) {
+        if (!a.active) continue;
+        const nx = THREE.MathUtils.clamp(cx, a.minX, a.maxX);
+        const nz = THREE.MathUtils.clamp(cz, a.minZ, a.maxZ);
+        const dx = cx - nx, dz = cz - nz, d2 = dx * dx + dz * dz;
+        if (d2 < r * r && d2 > 0.00001) {
+          const d = Math.sqrt(d2);
+          cx += (dx / d) * (r - d); cz += (dz / d) * (r - d);
+        }
+      }
+      return { x: cx, z: cz };
+    }
+
+    /* Interações */
+    function talkVillager() {
+      const pName = getPlayerName();
+      if (!talkedToVillager) {
+        Sound.villager('greet');
+        UI.openDialogue(
+          `Hrmm! Olá, ${pName}! Um tesouro está escondido dentro da montanha, depois do Creeper. Pegue a picareta, o machado e o carvão, corte a árvore para pegar lenha e faça uma tocha para entrar na caverna!`,
+          'Vamos lá!'
+        );
+      } else {
+        Sound.villager('tip');
+        let tip = 'Hrmm? Continue a aventura!';
+        if (!inv.pickaxe) tip = 'Hrmm? A Picareta está à esquerda, perto da clareira!';
+        else if (!inv.axe) tip = 'Hrmm? O Machado está à direita, depois das pedras!';
+        else if (!inv.coal) tip = 'Hrmm? O Carvão brilha perto do Creeper. Use as pedras para se esconder!';
+        else if (!inv.wood) tip = 'Hrmm? Corte a árvore ali na esquerda com o Machado!';
+        else if (!inv.torch) tip = 'Hrmm? Agora aperte o botão Fazer Tocha!';
+        else if (blocksBroken < 3) tip = 'Hrmm? Vá até a montanha ao fundo e quebre os 3 blocos da entrada!';
+        else tip = 'Hrmm? Entre na caverna com a Tocha acesa e abra o Baú! Lá dentro nenhum monstro te pega.';
+        UI.openDialogue(tip, 'Entendi!');
+      }
+    }
+
+    UI.hooks.onDialogueClose = () => {
+      if (!talkedToVillager) {
+        talkedToVillager = true;
+        vExcl.visible = false;
+        UI.updateMissionHUD({ talkedToVillager, inv, blocksBroken, enteredCaveWithTorch });
+      }
+    };
+
+    function craftTorch() {
+      if (!inv.coal || !inv.wood || inv.torch) return;
+      inv.torch = true;
+      Sound.craft();
+      burst(new THREE.Vector3(pState.x, 1.5, pState.z), ['#ffcf33', '#ff9800', '#fff'], 18, 4.0);
+      UI.showToast('Tocha criada e acesa! Quebre a entrada da montanha!');
+      syncHeldItem();
+      UI.updateMissionHUD({ talkedToVillager, inv, blocksBroken, enteredCaveWithTorch });
+    }
+    UI.hooks.onCraftTorch = craftTorch;
+
+    function hitSeal(mesh) {
+      if (!talkedToVillager) { Sound.warn(); UI.showToast('Fale primeiro com o Aldeão lá na vila!'); return; }
+      const d = mesh.userData;
+      if (d.broken) return;
+      if (!inv.pickaxe) { Sound.warn(); UI.showToast('Pegue a Picareta primeiro!'); return; }
+      pState.swingT = 0.22;
+      d.hp -= 1; d.scale = 0.8;
+      if (d.hp > 0) {
+        Sound.hitStone(); mesh.material.map = texCrack2; mesh.material.needsUpdate = true;
+        burst(mesh.position, ['#8c8c8c', '#5e5e5e'], 8, 3.0);
+      } else {
+        d.broken = true; mesh.visible = false; d.col.active = false;
+        blocksBroken += 1;
+        Sound.breakStone();
+        burst(mesh.position, ['#7d7d7d', '#a6a6a6', '#505050'], 18, 4.6);
+        UI.showToast(blocksBroken < 3 ? `Bloco quebrado (${blocksBroken}/3)!` : 'Entrada aberta! Entre na montanha!');
+        UI.updateMissionHUD({ talkedToVillager, inv, blocksBroken, enteredCaveWithTorch });
+      }
+    }
+
+    function chopTree() {
+      if (!talkedToVillager) { Sound.warn(); UI.showToast('Fale primeiro com o Aldeão lá na vila!'); return; }
+      if (treeState.cut) return;
+      if (!inv.axe) { Sound.warn(); UI.showToast('Pegue o Machado primeiro!'); return; }
+      pState.swingT = 0.22; treeState.hp -= 1; treeState.shake = 0.26;
+      Sound.chop();
+      burst(new THREE.Vector3(treeState.x, 1.3, treeState.z), ['#8b5a2b', '#4f9430'], 10, 3.2);
+      if (treeState.hp <= 0) {
+        treeState.cut = true; treeGroup.visible = false; treeCol.active = false;
+        inv.wood = true;
+        syncHeldItem();
+        UI.showToast('Lenha coletada! Agora faça a Tocha!');
+        UI.updateMissionHUD({ talkedToVillager, inv, blocksBroken, enteredCaveWithTorch });
+      }
+    }
+
+    function openChest() {
+      if (inv.chestOpened) { UI.openInvite(); return; }
+      if (!inv.torch) { Sound.warn(); UI.showToast('Está escuro! Faça a Tocha primeiro.'); return; }
+      inv.chestOpened = true;
+      lidTarget = -1.85;
+      cake.visible = true; cakeTargetY = 1.3;
+      Sound.openChest(); Sound.birthdayFanfare();
+      burst(new THREE.Vector3(0, 1.4, -11.3), ['#ffeb3b', '#ff477e', '#36d9ed', '#70e000', '#fff'], 36, 5.4, true);
+      UI.showToast(`🎉 Parabéns, ${CONFIG.nome}! ${CONFIG.idade}!`, 3000);
+      UI.updateMissionHUD({ talkedToVillager, inv, blocksBroken, enteredCaveWithTorch });
+      addTimer(() => UI.openInvite(), 2400);
+    }
+
+    function getContextAction() {
+      if (dist2(pState.x, pState.z, 2.0, 6.2) < 3.2) return { kind: 'villager', icon: '💬', label: 'FALAR' };
+      if (inv.coal && inv.wood && !inv.torch) return { kind: 'craft', icon: '🔥', label: 'TOCHA' };
+      if (!treeState.cut && dist2(pState.x, pState.z, treeState.x, treeState.z) < 2.9) return { kind: 'tree', icon: '🪓', label: 'CORTAR' };
+
+      let bestSeal = null, minD = 3.8;
+      for (const sb of sealBlocks) {
+        if (sb.userData.broken) continue;
+        const d = dist2(pState.x, pState.z, sb.position.x, sb.position.z);
+        if (d < minD) { minD = d; bestSeal = sb; }
+      }
+      if (bestSeal) return { kind: 'seal', mesh: bestSeal, icon: '⛏️', label: 'QUEBRAR' };
+
+      if (dist2(pState.x, pState.z, 0, -11.3) < 3.3 && (isPlayerInsideMountain() || blocksBroken >= 1)) {
+        return { kind: 'chest', icon: '🎁', label: 'ABRIR' };
+      }
+      return null;
+    }
+
+    function performContextAction() {
+      if (pState.frozen || UI.dialogueOpen) return;
+      const act = getContextAction();
+      if (!act) return;
+      if (act.kind === 'villager') talkVillager();
+      else if (act.kind === 'craft') craftTorch();
+      else if (act.kind === 'tree') chopTree();
+      else if (act.kind === 'seal') hitSeal(act.mesh);
+      else if (act.kind === 'chest') openChest();
+    }
+    UI.hooks.onAction = performContextAction;
+
+    /* Controles: Teclado + Joystick Virtual + Raycaster (Toque/Clique) */
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement?.tagName === 'INPUT') return;
+      keys[e.code] = true;
+      if ((e.code === 'Space' || e.code === 'KeyE') && mode === 'game') {
+        e.preventDefault();
+        if (UI.dialogueOpen) {
+          document.getElementById('btnDialogueClose').click();
+        } else {
+          performContextAction();
+        }
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    const joy = { x: 0, z: 0, active: false, pid: null };
+    const joyZone = document.getElementById('joystickZone');
+    const joyKnob = document.getElementById('joystickKnob');
+
+    function updateJoy(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.34;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const len = Math.hypot(dx, dy);
+      if (len > maxR) { dx = (dx / len) * maxR; dy = (dy / len) * maxR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joy.x = dx / maxR;
+      joy.z = dy / maxR;
+    }
+    function resetJoy() {
+      joy.active = false; joy.pid = null; joy.x = 0; joy.z = 0;
+      joyKnob.style.transform = 'translate(0, 0)';
+    }
+    joyZone.addEventListener('pointerdown', (e) => {
+      Sound.unlock();
+      joy.active = true; joy.pid = e.pointerId;
+      joyZone.setPointerCapture?.(e.pointerId);
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointermove', (e) => {
+      if (joy.active && e.pointerId === joy.pid) updateJoy(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointerup', (e) => { if (e.pointerId === joy.pid) resetJoy(); });
+    joyZone.addEventListener('pointercancel', resetJoy);
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let tapX = 0, tapY = 0;
+    canvas.addEventListener('pointerdown', (e) => { tapX = e.clientX; tapY = e.clientY; });
+    canvas.addEventListener('pointerup', (e) => {
+      if (mode !== 'game' || pState.frozen || UI.dialogueOpen) return;
+      if (Math.hypot(e.clientX - tapX, e.clientY - tapY) > 12) return;
+      Sound.unlock();
+      const rect = canvas.getBoundingClientRect();
+      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, gameCam);
+      const hits = raycaster.intersectObjects(clickable, false);
+      if (!hits.length) return;
+      const hitObj = hits[0].object;
+      const ud = hitObj.userData;
+      if (ud.kind === 'villager' && dist2(pState.x, pState.z, 2.0, 6.2) < 4.5) talkVillager();
+      else if (ud.kind === 'tree' && dist2(pState.x, pState.z, treeState.x, treeState.z) < 4.2) chopTree();
+      else if (ud.kind === 'seal' && dist2(pState.x, pState.z, hitObj.position.x, hitObj.position.z) < 4.8) hitSeal(hitObj);
+      else if (ud.kind === 'chest' && dist2(pState.x, pState.z, 0, -11.3) < 4.5) openChest();
+    });
+
+    /* Sistema de dano e fim de tentativa */
+    function triggerGameOver(title, desc) {
+      if (pState.frozen) return;
+      pState.frozen = true;
+      Sound.stopSizzle();
+      setPlayerBlink(false);
+      document.getElementById('creeperAlert').classList.remove('show');
+      UI.openBoomModal(title, desc);
+      let c = 4;
+      document.getElementById('boomCountdown').textContent = `Reiniciando em ${c}...`;
+      const tick = () => {
+        c -= 1;
+        if (c <= 0) resetMission();
+        else { document.getElementById('boomCountdown').textContent = `Reiniciando em ${c}...`; addTimer(tick, 1000); }
+      };
+      addTimer(tick, 1000);
+    }
+
+    function hurtPlayer(amount, sourceX, sourceZ, label, gameOverTitle, gameOverDesc) {
+      // Dentro da montanha nenhum monstro pode atingir o jogador
+      if (pState.frozen || isPlayerInsideMountain() || invulnTimer > 0) return;
+      hearts = Math.max(0, hearts - amount);
+      UI.updateHearts(hearts, getDiff().hearts);
+      UI.flashHurt();
+      camShake = 0.45;
+      if (hearts <= 0) {
+        triggerGameOver(gameOverTitle, gameOverDesc);
+        return;
+      }
+      Sound.hurt();
+      invulnTimer = 1.6;
+      const dx = pState.x - sourceX, dz = pState.z - sourceZ;
+      const len = Math.max(0.01, Math.hypot(dx, dz));
+      const pushed = resolvePos(pState.x + (dx / len) * 1.15, pState.z + (dz / len) * 1.15);
+      pState.x = pushed.x;
+      pState.z = pushed.z;
+      UI.showToast(`${label} (-${amount} ❤️) • Restam ${hearts}`, 2000);
+    }
+
+    /* Explosão do Creeper (protegido dentro da montanha) */
+    function explodeCreeper() {
+      const diff = getDiff();
+      Sound.explosion(); UI.flashExplosion(); camShake = 0.5;
+      burst(new THREE.Vector3(crState.x, 1.0, crState.z), ['#ff9800', '#ffeb3b', '#777777', '#e53935'], 32, 6.2);
+      const inBlast = dist2(pState.x, pState.z, crState.x, crState.z) <= diff.blastRadius;
+
+      creeper.visible = false; creeper.scale.setScalar(1);
+      crState.fuse = 0; crState.mode = 'respawn'; crState.respawn = 4.0;
+      document.getElementById('creeperAlert').classList.remove('show');
+
+      if (inBlast) {
+        if (isPlayerInsideMountain()) {
+          UI.showToast('🛡️ A montanha te protegeu da explosão!');
+        } else {
+          hurtPlayer(
+            2, crState.x, crState.z,
+            '💥 Creeper te atingiu!',
+            '💥 BOOM! Você ficou sem corações!',
+            'A explosão do Creeper acabou com seus corações. Você vai voltar ao início da vila para tentar novamente!'
+          );
+        }
+      } else {
+        UI.showToast('Ufa! Você escapou da explosão!');
+      }
+    }
+
+    // Movimento suave em rota ampla de waypoints com colisão
+    function stepWaypoints(st, path, speed, dt) {
+      const tgt = path[st.wp];
+      const dx = tgt.x - st.x, dz = tgt.z - st.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.3) {
+        st.wp = (st.wp + 1) % path.length;
+        return;
+      }
+      const nx = st.x + (dx / d) * speed * dt;
+      const nz = st.z + (dz / d) * speed * dt;
+      const res = resolvePos(nx, nz, 0.44);
+      st.x = res.x;
+      st.z = THREE.MathUtils.clamp(res.z, -4.85, 4.7);
+      const ty = Math.atan2(dx, dz);
+      let df = ty - st.yaw;
+      while (df > Math.PI) df -= Math.PI * 2;
+      while (df < -Math.PI) df += Math.PI * 2;
+      st.yaw += df * Math.min(1, dt * 8);
+    }
+
+    let mode = 'creator';
+    UI.hooks.onStartAdventure = () => { mode = 'game'; rebuildPlayerMesh(); resetMission(); };
+    UI.hooks.onOpenCreator = () => { mode = 'creator'; resetJoy(); refreshPreview(); };
+
+    function onResize() {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      gameCam.aspect = window.innerWidth / window.innerHeight;
+      gameCam.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', onResize);
+
+    const clock = new THREE.Clock();
+    let lastDarkWarn = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // Modo Criador: usa o retângulo real da área de preview e câmera mais afastada
+      if (mode === 'creator') {
+        const w = window.innerWidth, h = window.innerHeight;
+        const rect = dragZone.getBoundingClientRect();
+        const pw = Math.max(120, Math.floor(rect.width));
+        const ph = Math.max(120, Math.floor(rect.height));
+        const vx = Math.floor(rect.left);
+        const vy = Math.floor(h - rect.bottom);
+
+        renderer.setScissorTest(true);
+        renderer.setViewport(vx, vy, pw, ph);
+        renderer.setScissor(vx, vy, pw, ph);
+        creatorCam.aspect = pw / ph;
+        creatorCam.updateProjectionMatrix();
+
+        // Zoom recuado para exibir pedestal + personagem + nome sem cobrir com o título
+        const dist = pw / ph < 1.15 ? 6.6 : 6.1;
+        creatorCam.position.set(0, 1.58, dist);
+        creatorCam.lookAt(0, 1.18, 0);
+
+        if (!dragging) previewYaw += dt * 0.5;
+        previewChar.rotation.y = previewYaw;
+        renderer.render(creatorScene, creatorCam);
+        renderer.setScissorTest(false);
+        return;
+      }
+
+      // Modo Jogo
+      renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+      const diff = getDiff();
+      const inCave = isPlayerInsideMountain();
+
+      // Fogueira
+      fireCore.scale.setScalar(0.9 + Math.sin(t * 14) * 0.14);
+      fireTop.scale.setScalar(0.85 + Math.cos(t * 18) * 0.2);
+      campLight.intensity = diff.campBoost + Math.sin(t * 16) * 0.28;
+
+      // Aldeão olha para o jogador e balança o "!"
+      if (dist2(pState.x, pState.z, 2.0, 6.2) < 6.0) {
+        villager.rotation.y = Math.atan2(-(pState.x - 2.0), -(pState.z - 6.2));
+      }
+      vExcl.position.y = 2.82 + Math.sin(t * 5) * 0.16;
+
+      // Movimento do jogador
+      let mx = joy.x, mz = joy.z;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+      const mLen = Math.hypot(mx, mz);
+      if (!pState.frozen && !UI.dialogueOpen && mLen > 0.08) {
+        mx /= Math.max(1, mLen); mz /= Math.max(1, mLen);
+        const rx = resolvePos(pState.x + mx * diff.playerSpeed * dt, pState.z);
+        const rz = resolvePos(rx.x, pState.z + mz * diff.playerSpeed * dt);
+        pState.x = rx.x; pState.z = rz.z;
+        const ty = Math.atan2(-mx, -mz);
+        let df = ty - pState.yaw;
+        while (df > Math.PI) df -= Math.PI * 2;
+        while (df < -Math.PI) df += Math.PI * 2;
+        pState.yaw += df * Math.min(1, dt * 12);
+        pState.walkT += dt * 12;
+        const sw = Math.sin(pState.walkT) * 0.65;
+        playerMesh.userData.leftLeg.rotation.x = sw;
+        playerMesh.userData.rightLeg.rotation.x = -sw;
+        playerMesh.userData.leftArm.rotation.x = -sw * 0.8;
+        if (pState.swingT <= 0) playerMesh.userData.rightArm.rotation.x = sw * 0.8;
+      } else {
+        playerMesh.userData.leftLeg.rotation.x *= 0.8;
+        playerMesh.userData.rightLeg.rotation.x *= 0.8;
+        playerMesh.userData.leftArm.rotation.x *= 0.8;
+        if (pState.swingT <= 0) playerMesh.userData.rightArm.rotation.x *= 0.8;
+      }
+      if (pState.swingT > 0) {
+        pState.swingT -= dt;
+        playerMesh.userData.rightArm.rotation.x = -1.4 * Math.sin((pState.swingT / 0.22) * Math.PI);
+      }
+      playerMesh.position.set(pState.x, 0, pState.z);
+      playerMesh.rotation.y = pState.yaw;
+      pShadow.position.set(pState.x, 0.02, pState.z);
+
+      // Piscar da chama da tocha na mão
+      const flameMesh = playerMesh.userData.heldItemGroup?.userData?.flame;
+      if (flameMesh && inv.torch) flameMesh.scale.setScalar(0.88 + Math.sin(t * 20) * 0.2);
+
+      // Piscar de invulnerabilidade após dano
+      if (invulnTimer > 0) {
+        invulnTimer = Math.max(0, invulnTimer - dt);
+        setPlayerBlink(Math.floor(t * 16) % 2 === 0);
+        if (invulnTimer === 0) setPlayerBlink(false);
+      }
+
+      // Animação e coleta dos itens (exige ter falado com o Aldeão primeiro)
+      pickups.forEach((p, idx) => {
+        if (p.collected) return;
+        p.obj.position.y = 0.95 + Math.sin(t * 3.2 + idx * 1.4) * 0.14;
+        p.obj.rotation.y += dt * 1.8;
+        if (dist2(pState.x, pState.z, p.x, p.z) < 1.25 && !pState.frozen && !UI.dialogueOpen) {
+          if (!talkedToVillager) {
+            if (t - lastVillagerWarn > 2.6) {
+              lastVillagerWarn = t;
+              Sound.warn();
+              UI.showToast('Fale primeiro com o Aldeão na vila!');
+            }
+            return;
+          }
+          p.collected = true;
+          p.group.visible = false;
+          inv[p.type] = true;
+          Sound.pickup();
+          burst(new THREE.Vector3(p.x, 1.0, p.z), ['#ffe252', '#ffffff', '#36d9ed'], 14, 3.8);
+          const names = { pickaxe: 'Picareta coletada!', axe: 'Machado coletado!', coal: 'Carvão coletado!' };
+          UI.showToast(names[p.type] || 'Item coletado!');
+          syncHeldItem();
+          UI.updateMissionHUD({ talkedToVillager, inv, blocksBroken, enteredCaveWithTorch });
+        }
+      });
+
+      // Tremor da árvore e escala suave dos blocos da montanha
+      if (treeState.shake > 0) {
+        treeState.shake = Math.max(0, treeState.shake - dt);
+        treeGroup.rotation.z = Math.sin(t * 50) * 0.08 * (treeState.shake / 0.26);
+      } else {
+        treeGroup.rotation.z = 0;
+      }
+      sealBlocks.forEach((sb) => {
+        if (sb.userData.broken) return;
+        sb.userData.scale += (1 - sb.userData.scale) * Math.min(1, dt * 12);
+        sb.scale.setScalar(sb.userData.scale);
+      });
+
+      // Creeper IA (rota ampla no mapa; bloqueado fora da montanha)
+      const alertEl = document.getElementById('creeperAlert');
+      if (crState.mode === 'respawn') {
+        crState.respawn -= dt;
+        if (crState.respawn <= 0) {
+          crState.x = CREEPER_PATH[0].x; crState.z = CREEPER_PATH[0].z; crState.wp = 1; crState.mode = 'patrol';
+          creeper.visible = true; crMat.color.set('#ffffff'); crFace.color.set('#ffffff');
+        }
+      } else {
+        const dP = dist2(pState.x, pState.z, crState.x, crState.z);
+        const halfAng = THREE.MathUtils.degToRad(diff.creeperViewAngleDeg);
+        let sees = false;
+        if (talkedToVillager && !pState.frozen && !UI.dialogueOpen && !inCave && pState.z <= 5.0 && dP < diff.creeperViewDist) {
+          const fx = Math.sin(crState.yaw), fz = Math.cos(crState.yaw);
+          const dot = ((pState.x - crState.x) * fx + (pState.z - crState.z) * fz) / Math.max(0.01, dP);
+          if ((Math.acos(THREE.MathUtils.clamp(dot, -1, 1)) < halfAng || dP < 1.65) &&
+              isLOSClear(crState.x, crState.z, pState.x, pState.z)) {
+            sees = true;
+          }
+        }
+
+        if (sees) {
+          if (crState.mode !== 'chase') { crState.mode = 'chase'; Sound.startSizzle(); }
+          crState.fuse += dt;
+          const dx = pState.x - crState.x, dz = pState.z - crState.z;
+          const len = Math.max(0.01, Math.hypot(dx, dz));
+          const moved = resolvePos(crState.x + (dx / len) * diff.creeperChaseSpeed * dt, crState.z + (dz / len) * diff.creeperChaseSpeed * dt, 0.44);
+          crState.x = moved.x;
+          crState.z = THREE.MathUtils.clamp(moved.z, -4.85, 4.7);
+          crState.yaw = Math.atan2(dx, dz);
+
+          const ratio = crState.fuse / diff.creeperFuseTime;
+          coneMat.color.set(ratio > 0.6 ? '#ff2e2e' : '#ff9800');
+          coneMat.opacity = 0.42;
+          creeper.scale.setScalar(1 + ratio * 0.28);
+          const blink = ratio > 0.6 && Math.floor(t * 18) % 2 === 0;
+          crMat.color.set(blink ? '#ffdddd' : '#ffffff');
+          crFace.color.set(blink ? '#ffdddd' : '#ffffff');
+          alertEl.classList.add('show');
+
+          if (crState.fuse >= diff.creeperFuseTime) explodeCreeper();
+        } else {
+          if (crState.mode === 'chase') { crState.mode = 'patrol'; Sound.stopSizzle(); alertEl.classList.remove('show'); }
+          crState.fuse = Math.max(0, crState.fuse - dt * 1.4);
+          creeper.scale.setScalar(1 + (crState.fuse / diff.creeperFuseTime) * 0.2);
+          crMat.color.set('#ffffff'); crFace.color.set('#ffffff');
+          coneMat.color.set('#a6e22e'); coneMat.opacity = 0.24;
+
+          stepWaypoints(crState, CREEPER_PATH, diff.creeperPatrolSpeed, dt);
+        }
+        creeper.position.set(crState.x, 0, crState.z);
+        creeper.rotation.y = crState.yaw;
+        crState.walkT += dt * 7;
+        const cs = Math.sin(crState.walkT) * 0.34;
+        crLegs[0].rotation.x = cs; crLegs[3].rotation.x = cs;
+        crLegs[1].rotation.x = -cs; crLegs[2].rotation.x = -cs;
+      }
+
+      // Zumbi e Esqueleto (apenas no modo Impossível; bloqueados fora da montanha)
+      if (diff.hasExtraMonsters) {
+        const canHunt = talkedToVillager && !pState.frozen && !UI.dialogueOpen && !inCave && pState.z <= 5.0;
+
+        // Zumbi
+        const dzP = dist2(pState.x, pState.z, zState.x, zState.z);
+        if (canHunt && dzP < 7.2) {
+          const dx = pState.x - zState.x, dz = pState.z - zState.z;
+          const len = Math.max(0.01, Math.hypot(dx, dz));
+          const moved = resolvePos(zState.x + (dx / len) * 2.1 * dt, zState.z + (dz / len) * 2.1 * dt, 0.44);
+          zState.x = moved.x;
+          zState.z = THREE.MathUtils.clamp(moved.z, -4.85, 4.7);
+          zState.yaw = Math.atan2(dx, dz);
+        } else {
+          stepWaypoints(zState, ZOMBIE_PATH, 1.5, dt);
+        }
+        zombie.position.set(zState.x, 0, zState.z);
+        zombie.rotation.y = zState.yaw;
+        zState.walkT += dt * 8;
+        const zs = Math.sin(zState.walkT) * 0.45;
+        zombie.userData.legs[0].rotation.x = zs;
+        zombie.userData.legs[1].rotation.x = -zs;
+        if (!inCave && !pState.frozen && talkedToVillager && !UI.dialogueOpen && dzP < 0.95) {
+          hurtPlayer(1, zState.x, zState.z, '🧟 Zumbi te atacou!', '🧟 O Zumbi te pegou!', 'Seus corações acabaram! Você vai voltar ao início da vila para tentar novamente.');
+        }
+
+        // Esqueleto arqueiro
+        const dsP = dist2(pState.x, pState.z, sState.x, sState.z);
+        sState.cooldown = Math.max(0, sState.cooldown - dt);
+        if (canHunt && dsP < 8.6 && isLOSClear(sState.x, sState.z, pState.x, pState.z)) {
+          sState.yaw = Math.atan2(pState.x - sState.x, pState.z - sState.z);
+          if (sState.cooldown <= 0) {
+            spawnArrow(sState.x, sState.z, pState.x, pState.z);
+            sState.cooldown = 2.4;
+          }
+        } else {
+          stepWaypoints(sState, SKELETON_PATH, 1.65, dt);
+        }
+        skeleton.position.set(sState.x, 0, sState.z);
+        skeleton.rotation.y = sState.yaw;
+        sState.walkT += dt * 7;
+        const ss = Math.sin(sState.walkT) * 0.35;
+        skeleton.userData.legs[0].rotation.x = ss;
+        skeleton.userData.legs[1].rotation.x = -ss;
+        if (!inCave && !pState.frozen && talkedToVillager && !UI.dialogueOpen && dsP < 0.9) {
+          hurtPlayer(1, sState.x, sState.z, '💀 Esqueleto te acertou!', '💀 O Esqueleto te pegou!', 'Seus corações acabaram! Você vai voltar ao início da vila para tentar novamente.');
+        }
+      }
+
+      // Flechas do Esqueleto (bloqueadas pela parede da montanha e pelas pedras)
+      for (let i = arrows.length - 1; i >= 0; i--) {
+        const a = arrows[i];
+        a.life -= dt;
+        const px = a.mesh.position.x, pz = a.mesh.position.z;
+        const nx = px + a.vx * dt, nz = pz + a.vz * dt;
+        a.mesh.position.set(nx, 1.15, nz);
+
+        const hitRock = coverRocks.some((b) => nx >= b.minX && nx <= b.maxX && nz >= b.minZ && nz <= b.maxZ);
+        const hitMountain = nz <= MOUNTAIN_SAFE_Z;
+        const hitPlayer = !inCave && !pState.frozen && !UI.dialogueOpen && dist2(nx, nz, pState.x, pState.z) < 0.58;
+
+        if (hitPlayer) {
+          hurtPlayer(1, px, pz, '🏹 Flechada do Esqueleto!', '🏹 Você ficou sem corações!', 'As flechas do Esqueleto acabaram com seus corações! Tente novamente.');
+          gameScene.remove(a.mesh); arrows.splice(i, 1);
+        } else if (hitRock || hitMountain || a.life <= 0) {
+          gameScene.remove(a.mesh); arrows.splice(i, 1);
+        }
+      }
+
+      // Caverna + Cutaway do teto + Escurecimento por dificuldade + Tocha PointLight
+      roofGroup.visible = !inCave;
+      if (inCave && !inv.torch && t - lastDarkWarn > 3.0) {
+        lastDarkWarn = t; UI.showToast('Está escuro! Faça a Tocha primeiro.');
+      }
+      if (inCave && inv.torch && !enteredCaveWithTorch) {
+        enteredCaveWithTorch = true;
+        UI.updateMissionHUD({ talkedToVillager, inv, blocksBroken, enteredCaveWithTorch });
+      }
+      skyTargetColor.set(inCave ? '#101322' : diff.skyColor);
+      gameScene.background.lerp(skyTargetColor, Math.min(1, dt * 4));
+      gameScene.fog.color.copy(gameScene.background);
+      const tFogNear = inCave ? (inv.torch ? 12 : 6) : diff.fogNear;
+      const tFogFar = inCave ? (inv.torch ? 28 : 16) : diff.fogFar;
+      gameScene.fog.near += (tFogNear - gameScene.fog.near) * Math.min(1, dt * 4);
+      gameScene.fog.far += (tFogFar - gameScene.fog.far) * Math.min(1, dt * 4);
+      const targetHemi = inCave ? (inv.torch ? 0.38 : 0.14) : diff.hemiIntensity;
+      const targetSun = inCave ? 0.05 : diff.sunIntensity;
+      hemiLight.intensity += (targetHemi - hemiLight.intensity) * Math.min(1, dt * 4);
+      sunLight.intensity += (targetSun - sunLight.intensity) * Math.min(1, dt * 4);
+      torchLight.intensity = inv.torch
+        ? (inCave ? 3.8 : (diff.playerGlow > 0.5 ? 2.9 : 1.35)) + Math.sin(t * 17) * 0.28
+        : (inCave ? 0 : diff.playerGlow);
+
+      // Câmera terceira pessoa
+      const tx = pState.x * 0.85, ty = inCave ? 7.2 : 8.5, tz = pState.z + (inCave ? 7.2 : 8.8);
+      gameCam.position.x += (tx - gameCam.position.x) * Math.min(1, dt * 5);
+      gameCam.position.y += (ty - gameCam.position.y) * Math.min(1, dt * 5);
+      gameCam.position.z += (tz - gameCam.position.z) * Math.min(1, dt * 5);
+      if (camShake > 0) {
+        camShake = Math.max(0, camShake - dt);
+        gameCam.position.x += (Math.random() - 0.5) * 0.55;
+        gameCam.position.y += (Math.random() - 0.5) * 0.45;
+      }
+      gameCam.lookAt(pState.x * 0.7, 0.8, pState.z - 1.5);
+
+      // Baú e bolo com 6 velas
+      lidPivot.rotation.x += (lidTarget - lidPivot.rotation.x) * Math.min(1, dt * 6);
+      cake.position.y += (cakeTargetY - cake.position.y) * Math.min(1, dt * 4);
+      if (cake.visible) {
+        cake.rotation.y += dt * 1.1;
+        flames.forEach((f, i) => f.scale.setScalar(0.84 + Math.sin(t * 18 + i) * 0.18));
+      }
+
+      // Ação contextual
+      const act = getContextAction();
+      if (act) UI.setAction(true, act.icon, act.label);
+      else UI.setAction(false, '✋', 'AÇÃO');
+
+      // Partículas 3D
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i], d = p.userData;
+        d.life -= dt; d.vy -= 9.8 * dt;
+        p.position.x += d.vx * dt; p.position.y += d.vy * dt; p.position.z += d.vz * dt;
+        if (p.position.y < 0.08) { p.position.y = 0.08; d.vy *= -0.35; }
+        p.scale.setScalar(Math.max(0, d.life / d.maxLife));
+        if (d.life <= 0) { gameScene.remove(p); p.material.dispose(); particles.splice(i, 1); }
+      }
+
+      renderer.render(gameScene, gameCam);
+    }
+
+    UI.threeReady = true;
+    onResize();
+    animate();
+  </script>
+</body>
+</html>
